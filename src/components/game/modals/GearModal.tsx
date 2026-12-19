@@ -505,11 +505,26 @@ export function GearModal({
                     <button
                       type="button"
                       disabled={busy || player.seeds < getGearUpgradeCost(selectedGear.level, selectedGear.rarity)}
-                      onClick={() => void runAction({ action: "upgrade", gearInstanceId: selectedGear.id }, "Upgraded!")}
+                      onClick={() => void runAction({ action: "upgrade", gearInstanceId: selectedGear.id }, "Upgraded +1!")}
                       className="pixel-btn pixel-btn-gold gap-1 px-2.5 py-1.5 text-xs"
                     >
                       <img src="/sprites/ui/icon-levelup.png" alt="" className="h-3.5 w-3.5 object-contain pixelated" />
                       {formatNum(getGearUpgradeCost(selectedGear.level, selectedGear.rarity))}
+                    </button>
+                    <button
+                      type="button"
+                      disabled={busy || player.seeds < getGearUpgradeCost(selectedGear.level, selectedGear.rarity)}
+                      onClick={() => {
+                        void (async () => {
+                          for (let i = 0; i < 5; i++) {
+                            await runAction({ action: "upgrade", gearInstanceId: selectedGear.id }, `Upgraded +${i + 1}!`);
+                          }
+                        })();
+                      }}
+                      className="pixel-btn pixel-btn-green px-2 py-1.5 text-xs"
+                      title="Upgrade up to +5"
+                    >
+                      +5
                     </button>
                     <button
                       type="button"

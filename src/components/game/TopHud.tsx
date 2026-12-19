@@ -43,12 +43,16 @@ interface TopHudProps {
   speed: BattleSpeed;
   paused: boolean;
   autoUlt: boolean;
+  autoRetryRaid: boolean;
+  autoNextStory: boolean;
   onlineCount: number;
   serverEvent: ServerEvent;
   announcements: GlobalAnnouncement[];
   onTogglePause: () => void;
   onCycleSpeed: () => void;
   onToggleAuto: () => void;
+  onToggleAutoRetryRaid: () => void;
+  onToggleAutoNextStory: () => void;
   onOpenModal: (modal: GameModalType) => void;
   onLogout: () => void;
 }
@@ -62,12 +66,16 @@ export function TopHud({
   speed,
   paused,
   autoUlt,
+  autoRetryRaid,
+  autoNextStory,
   onlineCount,
   serverEvent,
   announcements,
   onTogglePause,
   onCycleSpeed,
   onToggleAuto,
+  onToggleAutoRetryRaid,
+  onToggleAutoNextStory,
   onOpenModal,
   onLogout,
 }: TopHudProps) {
@@ -195,6 +203,30 @@ export function TopHud({
             >
               AUTO {autoUlt ? "ON" : "OFF"}
             </button>
+
+            {modeTone === "raid" && (
+              <button
+                type="button"
+                onClick={onToggleAutoRetryRaid}
+                className={`pixel-btn min-w-[110px] gap-1 px-3 py-1 text-xs ${
+                  autoRetryRaid ? "pixel-btn-gold" : "pixel-btn-blue"
+                }`}
+              >
+                RETRY {autoRetryRaid ? "ON" : "OFF"}
+              </button>
+            )}
+
+            {modeTone === "story" && (
+              <button
+                type="button"
+                onClick={onToggleAutoNextStory}
+                className={`pixel-btn min-w-[106px] gap-1 px-3 py-1 text-xs ${
+                  autoNextStory ? "pixel-btn-gold" : "pixel-btn-blue"
+                }`}
+              >
+                NEXT {autoNextStory ? "ON" : "OFF"}
+              </button>
+            )}
           </div>
 
           {bossTelemetry.active && bossTelemetry.isRaid && (

@@ -505,15 +505,14 @@ export function HeroesModal({
                 </div>
 
                 <div className="mt-3 space-y-1.5 border-t border-amber-500/30 pt-2.5">
-                  <div className="grid grid-cols-2 gap-1.5">
+                  <div className="grid grid-cols-3 gap-1.5">
                     <button
                       type="button"
                       disabled={busy || player.seeds < getHeroUpgradeCost(selected.inst.level)}
                       onClick={() => void runAction({ action: "levelup", heroInstanceId: selected.inst.id, levels: 1 }, "Leveled up +1!")}
                       className="pixel-btn pixel-btn-gold gap-1 py-1.5 text-[10px]"
                     >
-                      <img src="/sprites/ui/icon-levelup.png" alt="" className="h-3.5 w-3.5 object-contain pixelated" />
-                      +1 ({formatNum(getHeroUpgradeCost(selected.inst.level))})
+                      +1
                     </button>
                     <button
                       type="button"
@@ -521,9 +520,19 @@ export function HeroesModal({
                       onClick={() => void runAction({ action: "levelup", heroInstanceId: selected.inst.id, levels: 5 }, "Leveled up +5!")}
                       className="pixel-btn pixel-btn-gold gap-1 py-1.5 text-[10px]"
                     >
-                      <img src="/sprites/ui/icon-levelup.png" alt="" className="h-3.5 w-3.5 object-contain pixelated" />
-                      LV +5
+                      +5
                     </button>
+                    <button
+                      type="button"
+                      disabled={busy}
+                      onClick={() => void runAction({ action: "levelup", heroInstanceId: selected.inst.id, levels: 10 }, "Leveled up +10!")}
+                      className="pixel-btn pixel-btn-green gap-1 py-1.5 text-[10px]"
+                    >
+                      +10
+                    </button>
+                  </div>
+                  <div className="text-center text-[10px] font-bold text-amber-200/85">
+                    Next Lv Cost: {formatNum(getHeroUpgradeCost(selected.inst.level))} Seeds
                   </div>
                   <div className="grid grid-cols-2 gap-1.5">
                     <button

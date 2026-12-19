@@ -62,6 +62,9 @@ export function GameShell() {
   const [speed, setSpeed] = useState<BattleSpeed>(1);
   const [paused, setPaused] = useState(false);
   const [autoUlt, setAutoUlt] = useState(true);
+  const [autoRetryRaid, setAutoRetryRaid] = useState(true);
+  const [autoNextStory, setAutoNextStory] = useState(true);
+  const [qolLoaded, setQolLoaded] = useState(false);
   const [telemetry, setTelemetry] = useState<PartyTelemetry[]>([]);
   const [bossTelemetry, setBossTelemetry] = useState<BossTelemetry>({
     active: false,
@@ -81,6 +84,52 @@ export function GameShell() {
   const ultTriggerRef = useRef<((slot: number) => void) | null>(null);
   const waveClaimingRef = useRef(false);
   const idleShownRef = useRef(false);
+
+  useEffect(() => {
+    try {
+      const raw = localStorage.getItem("haven_qol_v1");
+      if (raw) {
+        const parsed = JSON.parse(raw) as {
+          speed?: BattleSpeed;
+          autoUlt?: boolean;
+          autoRetryRaid?: boolean;
+          autoNextStory?: boolean;
+        };
+        if (parsed.speed === 1 || parsed.speed === 2 || parsed.speed === 3) {
+          setSpeed(parsed.speed);
+        }
+        if (typeof parsed.autoUlt === "boolean") setAutoUlt(parsed.autoUlt);
+        if (typeof parsed.autoRetryRaid === "boolean") setAutoRetryRaid(parsed.autoRetryRaid);
+        if (typeof parsed.autoNextStory === "boolean") setAutoNextStory(parsed.autoNextStory);
+      }
+    } catch {}
+    setQolLoaded(true);
+  }, []);
+
+  useEffect(() => {
+    if (!qolLoaded) return;
+    try {
+      localStorage.setItem(
+        "haven_qol_v1",
+        JSON.stringify({ speed, autoUlt, autoRetryRaid, autoNextStory })
+      );
+    } catch {}
+  }, [qolLoaded, speed, autoUlt, autoRetryRaid, autoNextStory]);
+
+  useEffect(() => {
+    if (state && speed === 3 && !state.player.speed3xUnlocked) {
+      setSpeed(2);
+    }
+  }, [state, speed]);
+
+  useEffect(() => {
+    if (!raidLoot || !autoRetryRaid || !activeRaid) return;
+    const t = setTimeout(() => {
+      setRaidLoot(null);
+      setRunNonce((n) => n + 1);
+    }, 2000);
+    return () => clearTimeout(t);
+  }, [raidLoot, autoRetryRaid, activeRaid]);
 
   const showToast = useCallback((msg: string) => {
     setToast(msg);
@@ -185,13 +234,19 @@ export function GameShell() {
       });
     } finally {
       waveClaimingRef.current = false;
-      flashBanner("RAID FAILED — TIME UP!", "crimson");
-      showToast("Raid timed out! Returning to Infinite Mode.");
-      setActiveMode("infinite");
-      setActiveRaid(null);
-      setRunNonce((n) => n + 1);
+      if (autoRetryRaid) {
+        flashBanner("TIME UP — AUTO RETRYING!", "crimson");
+        showToast("Auto-Retry Raid: restarting boss...");
+        setRunNonce((n) => n + 1);
+      } else {
+        flashBanner("RAID FAILED — TIME UP!", "crimson");
+        showToast("Raid timed out! Returning to Infinite Mode.");
+        setActiveMode("infinite");
+        setActiveRaid(null);
+        setRunNonce((n) => n + 1);
+      }
     }
-  }, [activeRaid, flashBanner, showToast]);
+  }, [activeRaid, autoRetryRaid, flashBanner, showToast]);
 
   const handleWaveClear = useCallback(
     async (clearedWave: number) => {
@@ -260,15 +315,19 @@ export function GameShell() {
           showToast(
             `Cleared ${activeStoryStage.code}! +${formatNum(data.rewards?.gems ?? 0)} Gems${dropNote}`
           );
-          const idx = getStageLinearIndex(activeStoryStage.id);
-          const next = idx >= 0 ? getStageByLinearIndex(idx + 1) : undefined;
-          if (next) {
-            setActiveStoryStage(next);
-            setRunNonce((n) => n + 1);
+          if (autoNextStory) {
+            const idx = getStageLinearIndex(activeStoryStage.id);
+            const next = idx >= 0 ? getStageByLinearIndex(idx + 1) : undefined;
+            if (next) {
+              setActiveStoryStage(next);
+              setRunNonce((n) => n + 1);
+            } else {
+              showToast("All Story Chapters cleared! Returning to Infinite Mode.");
+              setActiveMode("infinite");
+              setActiveStoryStage(null);
+              setRunNonce((n) => n + 1);
+            }
           } else {
-            showToast("All Story Chapters cleared! Returning to Infinite Mode.");
-            setActiveMode("infinite");
-            setActiveStoryStage(null);
             setRunNonce((n) => n + 1);
           }
         } else {
@@ -403,12 +462,16 @@ export function GameShell() {
         speed={speed}
         paused={paused}
         autoUlt={autoUlt}
+        autoRetryRaid={autoRetryRaid}
+        autoNextStory={autoNextStory}
         onlineCount={state.onlineCount}
         serverEvent={state.serverEvent}
         announcements={state.announcements}
         onTogglePause={() => setPaused((p) => !p)}
         onCycleSpeed={handleCycleSpeed}
         onToggleAuto={() => setAutoUlt((a) => !a)}
+        onToggleAutoRetryRaid={() => setAutoRetryRaid((v) => !v)}
+        onToggleAutoNextStory={() => setAutoNextStory((v) => !v)}
         onOpenModal={setActiveModal}
         onLogout={() => void handleLogout()}
       />
@@ -635,6 +698,10 @@ export function GameShell() {
           player={state.player}
           currentWave={battleConfig.wave}
           activeMode={activeMode}
+          autoRetryRaid={autoRetryRaid}
+          autoNextStory={autoNextStory}
+          onToggleAutoRetryRaid={() => setAutoRetryRaid((v) => !v)}
+          onToggleAutoNextStory={() => setAutoNextStory((v) => !v)}
           onClose={() => setActiveModal(null)}
           onStartInfinite={() => {
             setActiveMode("infinite");

@@ -21,6 +21,10 @@ interface PlayModesModalProps {
   player: Player;
   currentWave: number;
   activeMode: PlayModeType;
+  autoRetryRaid: boolean;
+  autoNextStory: boolean;
+  onToggleAutoRetryRaid: () => void;
+  onToggleAutoNextStory: () => void;
   onClose: () => void;
   onStartInfinite: () => void;
   onStartStory: (stage: StoryStageDef) => void;
@@ -31,6 +35,10 @@ export function PlayModesModal({
   player,
   currentWave,
   activeMode,
+  autoRetryRaid,
+  autoNextStory,
+  onToggleAutoRetryRaid,
+  onToggleAutoNextStory,
   onClose,
   onStartInfinite,
   onStartStory,
@@ -369,26 +377,37 @@ export function PlayModesModal({
               })}
             </div>
 
-            <button
-              type="button"
-              disabled={selectedStageLocked}
-              onClick={() => {
-                onStartStory(stage);
-                onClose();
-              }}
-              className={`pixel-btn gap-1.5 py-2.5 text-sm ${
-                selectedStageLocked ? "pixel-btn-blue" : "pixel-btn-gold"
-              }`}
-            >
-              {selectedStageLocked ? (
-                <>
-                  <img src="/sprites/ui/icon-lock.png" alt="" className="h-4 w-4 object-contain pixelated" />
-                  LOCKED
-                </>
-              ) : (
-                "PLAY STAGE"
-              )}
-            </button>
+            <div className="flex flex-col gap-2">
+              <button
+                type="button"
+                onClick={onToggleAutoNextStory}
+                className={`pixel-btn py-1.5 text-xs ${
+                  autoNextStory ? "pixel-btn-green" : "pixel-btn-blue"
+                }`}
+              >
+                AUTO NEXT: {autoNextStory ? "ON" : "OFF"}
+              </button>
+              <button
+                type="button"
+                disabled={selectedStageLocked}
+                onClick={() => {
+                  onStartStory(stage);
+                  onClose();
+                }}
+                className={`pixel-btn gap-1.5 py-2.5 text-sm ${
+                  selectedStageLocked ? "pixel-btn-blue" : "pixel-btn-gold"
+                }`}
+              >
+                {selectedStageLocked ? (
+                  <>
+                    <img src="/sprites/ui/icon-lock.png" alt="" className="h-4 w-4 object-contain pixelated" />
+                    LOCKED
+                  </>
+                ) : (
+                  "PLAY STAGE"
+                )}
+              </button>
+            </div>
           </div>
         </div>
       )}
@@ -508,16 +527,27 @@ export function PlayModesModal({
                 </div>
               </div>
 
-              <button
-                type="button"
-                onClick={() => {
-                  onStartRaid(raid, raidDiff);
-                  onClose();
-                }}
-                className="pixel-btn pixel-btn-gold w-full py-3 text-sm"
-              >
-                PLAY SOLO RAID
-              </button>
+              <div className="grid grid-cols-[1fr_195px] gap-2">
+                <button
+                  type="button"
+                  onClick={() => {
+                    onStartRaid(raid, raidDiff);
+                    onClose();
+                  }}
+                  className="pixel-btn pixel-btn-gold w-full py-3 text-sm"
+                >
+                  PLAY SOLO RAID
+                </button>
+                <button
+                  type="button"
+                  onClick={onToggleAutoRetryRaid}
+                  className={`pixel-btn w-full py-3 text-xs ${
+                    autoRetryRaid ? "pixel-btn-green" : "pixel-btn-blue"
+                  }`}
+                >
+                  AUTO RETRY: {autoRetryRaid ? "ON" : "OFF"}
+                </button>
+              </div>
             </div>
           </div>
         </div>
