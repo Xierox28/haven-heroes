@@ -48,7 +48,7 @@ export function HeroesModal({
   onClose,
   onUpdated,
 }: HeroesModalProps) {
-  const [tab, setTab] = useState<"team" | "collection">("team");
+  const [tab, setTab] = useState<"team" | "collection" | "guide">("team");
   const [selectedId, setSelectedId] = useState<string>(heroes[0]?.id ?? "");
   const [query, setQuery] = useState("");
   const [classFilter, setClassFilter] = useState<HeroClass | "all">("all");
@@ -215,6 +215,15 @@ export function HeroesModal({
             <img src="/sprites/ui/icon-index-book.png" alt="" className="h-4 w-4 object-contain pixelated" />
             COLLECTION ({uniqueOwnedCount}/{allCollection.length})
           </button>
+          <button
+            type="button"
+            onClick={() => setTab("guide")}
+            className={`pixel-btn gap-1.5 px-4 py-1.5 text-xs ${
+              tab === "guide" ? "pixel-btn-gold" : "pixel-btn-blue opacity-75"
+            }`}
+          >
+            GUIDE
+          </button>
         </div>
 
         {notice && (
@@ -224,7 +233,67 @@ export function HeroesModal({
         )}
       </div>
 
-      {tab === "collection" ? (
+      {tab === "guide" ? (
+        <div className="grid gap-4 lg:grid-cols-2">
+          <div className="pixel-panel space-y-3 p-4">
+            <h3 className="pixel-title text-base">ELEMENTAL COUNTER (แพ้ทางธาตุ)</h3>
+            <p className="text-xs font-bold text-purple-200">
+              ชนะทาง: <span className="text-sky-300">+35% DMG (SUPER!)</span> • แพ้ทาง: <span className="text-rose-300">-20% DMG (RES)</span>
+            </p>
+            <div className="space-y-2.5">
+              {[
+                { name: "วงจรหลัก (Core Cycle)", items: ["flame", "storm", "water"] as HeroElement[] },
+                { name: "วงจรพิเศษ (Special Cycle)", items: ["light", "shadow", "void"] as HeroElement[] },
+              ].map((group) => (
+                <div key={group.name} className="rounded-lg border border-purple-500/40 bg-black/45 p-3">
+                  <div className="mb-2 text-xs font-black text-amber-300">{group.name}</div>
+                  <div className="flex flex-wrap items-center gap-2">
+                    {group.items.map((el, i) => (
+                      <div key={el} className="flex items-center gap-2">
+                        <div className="flex items-center gap-1.5 rounded-md border border-white/15 bg-[#1a1333] px-2.5 py-1.5">
+                          <img src={`/sprites/ui/elem-${el}.png`} alt={el} className="h-6 w-6 object-contain pixelated" />
+                          <span className="text-xs font-black uppercase" style={{ color: ELEMENT_META[el].color }}>
+                            {ELEMENT_META[el].label}
+                          </span>
+                        </div>
+                        <span className="text-sm font-black text-amber-300">
+                          {i < group.items.length - 1 ? "▶" : "↺"}
+                        </span>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              ))}
+            </div>
+          </div>
+
+          <div className="pixel-panel space-y-2.5 p-4">
+            <h3 className="pixel-title text-base">HERO CLASSES (บทบาท 5 คลาส)</h3>
+            {[
+              { cls: "tank" as HeroClass, row: "FRONT", desc: "เลือดสูง ยืนรับดาเมจแถวหน้า ปกป้องเพื่อนแถวหลัง (ศัตรูตีแถวหน้าก่อนเสมอ)" },
+              { cls: "fighter" as HeroClass, row: "FRONT", desc: "ตัวทำดาเมจระยะประชิด พลังโจมตีและความอึดสมดุล" },
+              { cls: "ranger" as HeroClass, row: "BACK", desc: "ตัวทำดาเมจระยะไกล ATK & Crit สูง ยืนแถวหลังปลอดภัย" },
+              { cls: "support" as HeroClass, row: "BACK", desc: "ปล่อยอัลติช่วยเติมเกจอัลติเพื่อนทั้งทีม +15% (BUFF!)" },
+              { cls: "healer" as HeroClass, row: "BACK", desc: "ปล่อยอัลติฮีลเลือดเพื่อนทั้งทีม +32% HP" },
+            ].map(({ cls, row, desc }) => (
+              <div key={cls} className="flex items-center gap-3 rounded-lg border border-purple-500/35 bg-black/45 p-2.5">
+                <img src={`/sprites/ui/class-${cls}.png`} alt={cls} className="h-10 w-10 shrink-0 object-contain pixelated" />
+                <div className="min-w-0 flex-1">
+                  <div className="flex items-center gap-2">
+                    <span className="text-xs font-black uppercase" style={{ color: HERO_CLASS_META[cls].color }}>
+                      {HERO_CLASS_META[cls].label}
+                    </span>
+                    <span className={`rounded px-1.5 py-0.5 text-[10px] font-black text-white ${row === "FRONT" ? "bg-amber-600" : "bg-sky-600"}`}>
+                      {row}
+                    </span>
+                  </div>
+                  <p className="mt-0.5 text-xs font-semibold text-purple-100/90">{desc}</p>
+                </div>
+              </div>
+            ))}
+          </div>
+        </div>
+      ) : tab === "collection" ? (
         <div className="pixel-panel p-3">
           <div className="grid max-h-[60vh] grid-cols-3 gap-2 overflow-y-auto pr-1 sm:grid-cols-5 md:grid-cols-6">
             {allCollection.map((def) => {
@@ -459,6 +528,19 @@ export function HeroesModal({
                         <span className="flex items-center gap-0.5 text-[10px] font-black text-fuchsia-300">
                           <img src="/sprites/ui/star-gold.png" alt="" className="h-3 w-3 object-contain pixelated" />
                           {selected.inst.stars >= 6 ? "MAX LB" : `LB ${Math.max(0, selected.inst.stars - 1)}/5`}
+                        </span>
+                      </div>
+                      <div className="mt-1 text-[10px] font-bold text-slate-300">
+                        <span style={{ color: HERO_CLASS_META[selected.def.heroClass].color }}>
+                          {HERO_CLASS_META[selected.def.heroClass].label}
+                        </span>{" "}
+                        ({HERO_CLASS_META[selected.def.heroClass].preferredRow.toUpperCase()}) • Beats{" "}
+                        <span className="text-sky-300">
+                          {ELEMENT_META[ELEMENT_META[selected.def.element].beats].label}
+                        </span>{" "}
+                        • Weak{" "}
+                        <span className="text-rose-300">
+                          {ELEMENT_META[ELEMENT_META[selected.def.element].weakTo].label}
                         </span>
                       </div>
                     </div>
