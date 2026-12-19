@@ -353,7 +353,7 @@ export function HeroesModal({
             </div>
           </div>
 
-          <div className="grid gap-3 lg:grid-cols-[1fr_325px]">
+          <div className="grid gap-4 lg:grid-cols-[1fr_395px]">
             <div className="flex flex-col gap-2">
               <div className="flex flex-wrap items-center gap-2">
                 <div className="relative min-w-[160px] flex-1">

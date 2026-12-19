@@ -321,7 +321,7 @@ export function GearModal({
             })}
           </div>
 
-          <div className="grid gap-3 lg:grid-cols-[1fr_340px]">
+          <div className="grid gap-4 lg:grid-cols-[1fr_400px]">
             <div className="flex flex-col gap-2">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div className="flex flex-wrap gap-1.5">
