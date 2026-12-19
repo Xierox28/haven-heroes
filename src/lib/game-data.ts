@@ -857,15 +857,17 @@ export function computeHeroStats(
 
   for (const g of equippedGear) {
     const def = GEAR_BY_ID[g.gearId];
-    const gLevelMult = 1 + (Math.max(1, g.level) - 1) * 0.15;
+    const lv = Math.max(1, g.level);
+    const gLevelMult = 1 + (lv - 1) * 0.35;
+    const subMult = 1 + (lv - 1) * 0.08;
     const rarityMult = RARITY_META[g.rarity]?.powerMult ?? 1;
     flatAtk += (def ? def.baseAtk : 20 * rarityMult) * gLevelMult;
     flatHp += (def ? def.baseHp : 80 * rarityMult) * gLevelMult;
-    atkPct += g.stats.atkPct ?? 0;
-    critRate += g.stats.critRate ?? 0;
-    critDmg += g.stats.critDmg ?? 0;
-    atkSpd += g.stats.atkSpd ?? 0;
-    skillHaste += g.stats.skillHaste ?? 0;
+    atkPct += (g.stats.atkPct ?? 0) * subMult;
+    critRate += (g.stats.critRate ?? 0) * subMult;
+    critDmg += (g.stats.critDmg ?? 0) * subMult;
+    atkSpd += (g.stats.atkSpd ?? 0) * subMult;
+    skillHaste += (g.stats.skillHaste ?? 0) * subMult;
   }
 
   const atk = Math.round((hero.baseAtk * levelMult * starMult + flatAtk) * (1 + atkPct));

@@ -346,6 +346,28 @@ export function GearModal({
                 >
                   AUTO-EQUIP BEST
                 </button>
+                <button
+                  type="button"
+                  disabled={busy}
+                  onClick={() => {
+                    void (async () => {
+                      const benchIds = new Set(heroes.filter((h) => h.partySlot === null).map((h) => h.id));
+                      const toRemove = gear.filter((g) => g.equippedHeroId && benchIds.has(g.equippedHeroId));
+                      if (toRemove.length === 0) {
+                        setNotice("No gear equipped on benched heroes.");
+                        return;
+                      }
+                      for (const g of toRemove) {
+                        await runAction({ action: "unequip", gearInstanceId: g.id });
+                      }
+                      setNotice(`Unequipped ${toRemove.length} gear piece(s) from benched heroes!`);
+                    })();
+                  }}
+                  className="pixel-btn pixel-btn-crimson px-3 py-1 text-[10px]"
+                  title="Unequip all gear from heroes not in your active team"
+                >
+                  UNEQUIP BENCH
+                </button>
               </div>
 
               {inventory.length === 0 ? (
@@ -360,6 +382,7 @@ export function GearModal({
                     const grade = g.grade ?? getGearGrade(q);
                     const wearer = g.equippedHeroId ? heroes.find((h) => h.id === g.equippedHeroId) : null;
                     const wearerDef = wearer ? getHeroById(wearer.heroId, customHeroes) : null;
+                    const inTeam = wearer?.partySlot !== null && wearer?.partySlot !== undefined;
                     return (
                       <button
                         key={g.id}
@@ -370,26 +393,29 @@ export function GearModal({
                         )} ${isSel ? "ring-2 ring-white scale-[1.03]" : "opacity-90 hover:opacity-100"}`}
                       >
                         <span
-                          className={`absolute right-0.5 top-0.5 flex h-4 w-4 items-center justify-center rounded border text-[9px] font-black leading-none ${getGradeBadgeClass(grade)}`}
+                          className={`absolute right-0.5 top-0.5 flex h-5 w-5 items-center justify-center rounded border text-[10px] font-black leading-none ${getGradeBadgeClass(grade)}`}
                         >
                           {grade}
                         </span>
-                        <span className="absolute left-1 top-0.5 text-[9px] font-black text-amber-300 drop-shadow">
+                        <span className="absolute left-1 top-0.5 text-[10px] font-black text-amber-300 drop-shadow">
                           +{g.level}
                         </span>
                         <img
                           src={`/sprites/gear/${g.gearId}.png`}
                           alt={g.gearId}
-                          className="h-11 w-11 object-contain pixelated"
+                          className="h-14 w-14 object-contain pixelated"
                         />
-                        <span className="text-[8px] font-black text-slate-200 drop-shadow">
+                        <span className="text-[10px] font-black text-slate-200 drop-shadow">
                           {q}%
                         </span>
                         {wearerDef && (
                           <img
                             src={wearerDef.sprite || FALLBACK_SPRITE}
                             alt={wearerDef.name}
-                            className="absolute bottom-0.5 left-0.5 h-5 w-5 rounded border border-amber-300 bg-black/85 object-contain pixelated"
+                            title={`${wearerDef.name}${inTeam ? " (In Team)" : " (Bench)"}`}
+                            className={`absolute bottom-1 left-1 h-10 w-10 rounded-md border-2 bg-black/90 object-contain pixelated shadow-md ${
+                              inTeam ? "border-emerald-400" : "border-rose-400"
+                            }`}
                           />
                         )}
                       </button>
@@ -469,6 +495,27 @@ export function GearModal({
                   </div>
 
                   <div className="mt-2.5 flex flex-wrap gap-1.5">
+                    {(() => {
+                      const def = GEAR_BY_ID[selectedGear.gearId];
+                      const lv = Math.max(1, selectedGear.level);
+                      const lm = 1 + (lv - 1) * 0.35;
+                      const bAtk = Math.round((def?.baseAtk ?? 0) * lm);
+                      const bHp = Math.round((def?.baseHp ?? 0) * lm);
+                      return (
+                        <>
+                          {bAtk > 0 && (
+                            <span className="rounded bg-amber-500/25 border border-amber-400/60 px-2 py-0.5 text-[11px] font-black text-amber-200">
+                              ATK +{formatNum(bAtk)}
+                            </span>
+                          )}
+                          {bHp > 0 && (
+                            <span className="rounded bg-sky-500/25 border border-sky-400/60 px-2 py-0.5 text-[11px] font-black text-sky-200">
+                              HP +{formatNum(bHp)}
+                            </span>
+                          )}
+                        </>
+                      );
+                    })()}
                     {formatSubStats(selectedGear.stats).map((s) => (
                       <span key={s} className="rounded bg-black/60 px-2 py-0.5 text-[10px] font-bold text-emerald-300">
                         {s}
