@@ -670,17 +670,20 @@ export function GameShell() {
           serverEvent={state.serverEvent}
           onClose={() => setActiveModal(null)}
           onOpenShop={() => setActiveModal("shop")}
-          onSummonSuccess={({ player, addedHeroes, announcements }) => {
+          onSummonSuccess={({ player, addedHeroes, heroes, gemsGained, announcements }) => {
             setState((prev) =>
               prev
                 ? {
                     ...prev,
                     player,
-                    heroes: [...addedHeroes, ...prev.heroes],
+                    heroes: heroes ?? [...addedHeroes, ...prev.heroes],
                     announcements: [...announcements, ...prev.announcements].slice(0, 15),
                   }
                 : prev
             );
+            if ((gemsGained ?? 0) > 0) {
+              showToast(`Maxed dupes converted to +${gemsGained} Gems!`);
+            }
           }}
         />
       )}

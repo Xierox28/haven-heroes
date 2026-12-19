@@ -259,6 +259,9 @@ export interface SummonResultItem {
   isNew: boolean;
   autoSold: boolean;
   seedsGained: number;
+  gemsGained?: number;
+  limitBreakTo?: number;
+  maxedOut?: boolean;
   playerHeroId?: string;
 }
 

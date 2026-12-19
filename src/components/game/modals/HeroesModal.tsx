@@ -456,8 +456,9 @@ export function HeroesModal({
                         <img src={`/sprites/ui/class-${selected.def.heroClass}.png`} alt="" className="h-5 w-5 object-contain pixelated" />
                         <img src={`/sprites/ui/elem-${selected.def.element}.png`} alt="" className="h-5 w-5 object-contain pixelated" />
                         <span className="text-[10px] font-black text-amber-300">Lv.{selected.inst.level}</span>
-                        <span className="flex items-center gap-0.5 text-[10px] font-black text-amber-200">
-                          <img src="/sprites/ui/star-gold.png" alt="" className="h-3 w-3 object-contain pixelated" />{selected.inst.stars}
+                        <span className="flex items-center gap-0.5 text-[10px] font-black text-fuchsia-300">
+                          <img src="/sprites/ui/star-gold.png" alt="" className="h-3 w-3 object-contain pixelated" />
+                          {selected.inst.stars >= 6 ? "MAX LB" : `LB ${Math.max(0, selected.inst.stars - 1)}/5`}
                         </span>
                       </div>
                     </div>

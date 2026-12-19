@@ -1,5 +1,11 @@
 import { NextResponse } from "next/server";
-import { RARITY_META, rollGachaPull, SHOP_COSTS } from "@/lib/game-data";
+import {
+  DUPE_MAX_GEMS,
+  MAX_HERO_STARS,
+  RARITY_META,
+  rollGachaPull,
+  SHOP_COSTS,
+} from "@/lib/game-data";
 import {
   createAnnouncement,
   getActiveBanner,
@@ -8,10 +14,18 @@ import {
   getPlayerHeroes,
   getServerEvent,
   insertPlayerHeroes,
+  recomputeAndSaveTeamPower,
   requireAuthPlayer,
   updatePlayer,
+  updatePlayerHero,
 } from "@/lib/server-game";
-import type { GachaRates, GlobalAnnouncement, Rarity, SummonResultItem } from "@/types/game";
+import type {
+  GachaRates,
+  GlobalAnnouncement,
+  PlayerHero,
+  Rarity,
+  SummonResultItem,
+} from "@/types/game";
 
 const ALLOWED_COUNTS = new Set([1, 10, 50]);
 
@@ -22,7 +36,6 @@ export async function POST(req: Request) {
   try {
     const body = (await req.json()) as {
       count?: number;
-      autoSellRarities?: Rarity[];
       currency?: "gems" | "crystals";
     };
     const count = Number(body.count ?? 1);
@@ -74,55 +87,98 @@ export async function POST(req: Request) {
         : banner.rates;
 
     const pool = getAllHeroPool(customHeroes);
-    const ownedIds = new Set(existingHeroes.map((h) => h.heroId));
-    const autoSellSet = new Set<Rarity>(
-      Array.isArray(body.autoSellRarities) ? body.autoSellRarities : []
-    );
     const luckMult = serverEvent.active ? Math.max(1, serverEvent.luckMult) : 1;
 
+    const ownedMap = new Map<string, PlayerHero>();
+    for (const h of existingHeroes) {
+      const prev = ownedMap.get(h.heroId);
+      if (!prev || h.stars > prev.stars || h.level > prev.level) {
+        ownedMap.set(h.heroId, h);
+      }
+    }
+
+    const pendingNew = new Map<string, { stars: number; resultIndices: number[] }>();
+    const updatedStarsMap = new Map<string, { hero: PlayerHero; stars: number }>();
+
     let pity = player.pityMythic;
-    let seedsGainedTotal = 0;
-    const toInsert: { heroId: string; resultIndex: number }[] = [];
+    let gemsGainedTotal = 0;
+    let upgradedParty = false;
     const results: SummonResultItem[] = [];
     const announceQueue: { heroName: string; rarity: Rarity }[] = [];
 
     for (let i = 0; i < count; i++) {
-      const pull = rollGachaPull(
-        effectiveRates,
-        pity,
-        banner.pityMythic,
-        luckMult,
-        pool
-      );
+      const pull = rollGachaPull(effectiveRates, pity, banner.pityMythic, luckMult, pool);
       pity = pull.nextPity;
+      const hid = pull.hero.id;
+      const existing = ownedMap.get(hid);
+      const pending = pendingNew.get(hid);
 
-      const isNew = !ownedIds.has(pull.hero.id);
-      const shouldAutoSell =
-        autoSellSet.has(pull.rarity) &&
-        pull.rarity !== "mythic" &&
-        pull.rarity !== "secret" &&
-        pull.rarity !== "divine";
-
-      if (shouldAutoSell) {
-        const seeds = RARITY_META[pull.rarity].sellSeeds;
-        seedsGainedTotal += seeds;
+      if (!existing && !pending) {
+        pendingNew.set(hid, { stars: 1, resultIndices: [i] });
         results.push({
-          heroId: pull.hero.id,
+          heroId: hid,
           rarity: pull.rarity,
-          isNew,
-          autoSold: true,
-          seedsGained: seeds,
-        });
-      } else {
-        ownedIds.add(pull.hero.id);
-        toInsert.push({ heroId: pull.hero.id, resultIndex: i });
-        results.push({
-          heroId: pull.hero.id,
-          rarity: pull.rarity,
-          isNew,
+          isNew: true,
           autoSold: false,
           seedsGained: 0,
+          gemsGained: 0,
         });
+      } else if (pending) {
+        if (pending.stars < MAX_HERO_STARS) {
+          pending.stars += 1;
+          pending.resultIndices.push(i);
+          results.push({
+            heroId: hid,
+            rarity: pull.rarity,
+            isNew: false,
+            autoSold: false,
+            seedsGained: 0,
+            gemsGained: 0,
+            limitBreakTo: pending.stars - 1,
+          });
+        } else {
+          const g = DUPE_MAX_GEMS[pull.rarity] ?? 15;
+          gemsGainedTotal += g;
+          results.push({
+            heroId: hid,
+            rarity: pull.rarity,
+            isNew: false,
+            autoSold: true,
+            seedsGained: 0,
+            gemsGained: g,
+            maxedOut: true,
+          });
+        }
+      } else if (existing) {
+        const curStars = updatedStarsMap.get(existing.id)?.stars ?? existing.stars;
+        if (curStars < MAX_HERO_STARS) {
+          const nextStars = curStars + 1;
+          updatedStarsMap.set(existing.id, { hero: existing, stars: nextStars });
+          if (existing.partySlot !== null) upgradedParty = true;
+          results.push({
+            heroId: hid,
+            rarity: pull.rarity,
+            isNew: false,
+            autoSold: false,
+            seedsGained: 0,
+            gemsGained: 0,
+            limitBreakTo: nextStars - 1,
+            playerHeroId: existing.id,
+          });
+        } else {
+          const g = DUPE_MAX_GEMS[pull.rarity] ?? 15;
+          gemsGainedTotal += g;
+          results.push({
+            heroId: hid,
+            rarity: pull.rarity,
+            isNew: false,
+            autoSold: true,
+            seedsGained: 0,
+            gemsGained: g,
+            maxedOut: true,
+            playerHeroId: existing.id,
+          });
+        }
       }
 
       if (RARITY_META[pull.rarity].announcePull) {
@@ -130,17 +186,23 @@ export async function POST(req: Request) {
       }
     }
 
+    const newEntries = Array.from(pendingNew.entries());
     const addedHeroes = await insertPlayerHeroes(
       player.id,
-      toInsert.map((item) => ({ heroId: item.heroId }))
+      newEntries.map(([heroId, info]) => ({ heroId, stars: info.stars }))
     );
 
     addedHeroes.forEach((h, idx) => {
-      const targetIdx = toInsert[idx]?.resultIndex;
-      if (targetIdx !== undefined && results[targetIdx]) {
-        results[targetIdx].playerHeroId = h.id;
+      const entry = newEntries[idx]?.[1];
+      if (!entry) return;
+      for (const rIdx of entry.resultIndices) {
+        if (results[rIdx]) results[rIdx].playerHeroId = h.id;
       }
     });
+
+    for (const { hero, stars } of updatedStarsMap.values()) {
+      await updatePlayerHero(hero.id, player.id, { stars });
+    }
 
     const newAnnouncements: GlobalAnnouncement[] = [];
     for (const item of announceQueue) {
@@ -153,17 +215,25 @@ export async function POST(req: Request) {
     }
 
     const updatedPlayer = await updatePlayer(player.id, {
-      gems: player.gems - gemCost,
+      gems: player.gems - gemCost + gemsGainedTotal,
       crystals: player.crystals - crystalCost,
-      seeds: player.seeds + seedsGainedTotal,
       pityMythic: pity,
       lastOnlineAt: new Date().toISOString(),
     });
 
+    const finalPlayer = upgradedParty
+      ? await updatePlayer(player.id, {
+          teamPower: await recomputeAndSaveTeamPower(player.id),
+        })
+      : updatedPlayer;
+    const allHeroes = await getPlayerHeroes(player.id);
+
     return NextResponse.json({
-      player: updatedPlayer,
+      player: finalPlayer,
       results,
       addedHeroes,
+      heroes: allHeroes,
+      gemsGained: gemsGainedTotal,
       announcements: newAnnouncements,
     });
   } catch (err) {

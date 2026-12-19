@@ -44,6 +44,19 @@ export async function POST(req: Request) {
       if (!target) {
         return NextResponse.json({ error: "Hero not found" }, { status: 404 });
       }
+      const sameHeroInParty = heroes.find(
+        (h) =>
+          h.heroId === target.heroId &&
+          h.partySlot !== null &&
+          h.partySlot !== slot &&
+          h.id !== target.id
+      );
+      if (sameHeroInParty) {
+        return NextResponse.json(
+          { error: "Cannot place duplicate hero in the same team" },
+          { status: 400 }
+        );
+      }
       const occupant = heroes.find((h) => h.partySlot === slot && h.id !== target.id);
       if (occupant) {
         await updatePlayerHero(occupant.id, player.id, { partySlot: null });

@@ -20,6 +20,18 @@ import type {
 export const FALLBACK_SPRITE = "/sprites/haven-base.png";
 export const MYTHIC_PITY_THRESHOLD = 5000;
 export const MAX_PARTY_SIZE = 4;
+export const MAX_HERO_STARS = 6;
+
+export const DUPE_MAX_GEMS: Record<Rarity, number> = {
+  common: 15,
+  uncommon: 30,
+  rare: 60,
+  epic: 120,
+  legend: 250,
+  mythic: 500,
+  secret: 1000,
+  divine: 2000,
+};
 export const GEAR_BAG_LIMIT = 100;
 
 export const SHOP_COSTS = {

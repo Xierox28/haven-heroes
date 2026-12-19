@@ -34,11 +34,12 @@ interface SummonModalProps {
   onSummonSuccess: (payload: {
     player: Player;
     addedHeroes: PlayerHero[];
+    heroes?: PlayerHero[];
+    gemsGained?: number;
     announcements: GlobalAnnouncement[];
   }) => void;
 }
 
-const AUTO_SELL_OPTIONS: Rarity[] = ["common", "uncommon", "rare"];
 const HIGH_RARITIES: Rarity[] = ["mythic", "secret", "divine"];
 
 function getStarCount(rarity: Rarity): number {
@@ -75,16 +76,6 @@ export function SummonModal({
   const [flashRarity, setFlashRarity] = useState<Rarity | null>(null);
   const [featuredArtSrc, setFeaturedArtSrc] = useState<string>(FALLBACK_SPRITE);
   const [discoveredIds, setDiscoveredIds] = useState<string[]>([]);
-  const [autoSell, setAutoSell] = useState<Record<Rarity, boolean>>({
-    common: false,
-    uncommon: false,
-    rare: false,
-    epic: false,
-    legend: false,
-    mythic: false,
-    secret: false,
-    divine: false,
-  });
   const [autoSummon, setAutoSummon] = useState(false);
   const [autoCount, setAutoCount] = useState<1 | 10 | 50>(10);
   const [loading, setLoading] = useState(false);
@@ -179,11 +170,10 @@ export function SummonModal({
     setLoading(true);
     setError(null);
     try {
-      const autoSellRarities = AUTO_SELL_OPTIONS.filter((r) => autoSell[r]);
       const payload =
         currency === "crystals"
-          ? { count: 10, currency: "crystals", autoSellRarities }
-          : { count, currency: "gems", autoSellRarities };
+          ? { count: 10, currency: "crystals" }
+          : { count, currency: "gems" };
       const res = await fetch("/api/game/summon", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -194,6 +184,8 @@ export function SummonModal({
         player?: Player;
         results?: SummonResultItem[];
         addedHeroes?: PlayerHero[];
+        heroes?: PlayerHero[];
+        gemsGained?: number;
         announcements?: GlobalAnnouncement[];
       };
       if (!res.ok || !data.player) {
@@ -231,6 +223,8 @@ export function SummonModal({
       onSummonSuccess({
         player: data.player,
         addedHeroes: data.addedHeroes ?? [],
+        heroes: data.heroes,
+        gemsGained: data.gemsGained ?? 0,
         announcements: data.announcements ?? [],
       });
     } catch {
@@ -503,14 +497,19 @@ export function SummonModal({
                               item.rarity
                             )}`}
                           >
-                            {item.isNew && !item.autoSold && (
+                            {item.isNew && (
                               <span className="absolute left-1 top-1 rounded bg-amber-400 px-1 text-[8px] font-black text-black">
                                 NEW
                               </span>
                             )}
-                            {item.autoSold && (
-                              <span className="absolute right-1 top-1 rounded bg-emerald-500 px-1 text-[8px] font-black text-white">
-                                +{item.seedsGained}
+                            {!item.isNew && item.limitBreakTo !== undefined && (
+                              <span className="absolute left-1 top-1 rounded bg-fuchsia-500 px-1 text-[8px] font-black text-white">
+                                LB {item.limitBreakTo}/5
+                              </span>
+                            )}
+                            {item.maxedOut && (item.gemsGained ?? 0) > 0 && (
+                              <span className="absolute right-1 top-1 rounded bg-sky-500 px-1 text-[8px] font-black text-white">
+                                +{item.gemsGained} G
                               </span>
                             )}
                             <img
@@ -576,26 +575,12 @@ export function SummonModal({
                 )}
 
                 <div className="pixel-panel p-3">
-                  <div className="mb-1.5 text-[10px] font-black uppercase text-purple-200">
-                    AUTO-SELL LOW RARITIES
+                  <div className="mb-1 text-[10px] font-black uppercase text-fuchsia-300">
+                    DUPLICATE LIMIT BREAK
                   </div>
-                  <div className="grid grid-cols-3 gap-1.5">
-                    {AUTO_SELL_OPTIONS.map((r) => (
-                      <button
-                        key={r}
-                        type="button"
-                        onClick={() => setAutoSell((prev) => ({ ...prev, [r]: !prev[r] }))}
-                        className={`flex flex-col items-center rounded border-2 py-1 text-[10px] font-black leading-tight ${
-                          autoSell[r]
-                            ? "border-emerald-300 bg-emerald-600/85 text-white"
-                            : "border-slate-600 bg-slate-900 text-slate-300"
-                        }`}
-                      >
-                        <span>{RARITY_META[r].label}</span>
-                        <span className="text-[9px] opacity-80">{autoSell[r] ? "ON" : "OFF"}</span>
-                      </button>
-                    ))}
-                  </div>
+                  <p className="text-[10px] font-bold leading-snug text-purple-200/85">
+                    Dupes auto-upgrade heroes up to <span className="text-amber-300">LB 5/5</span>. Maxed pulls convert straight into <span className="text-sky-300">Gems</span>!
+                  </p>
                 </div>
               </div>
             </div>
