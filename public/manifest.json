@@ -1,0 +1,18 @@
+{
+  "name": "Haven Heroes",
+  "short_name": "Haven Heroes",
+  "description": "2D Anime Pixel Idle RPG & Gacha starring Haven",
+  "start_url": "/",
+  "display": "standalone",
+  "orientation": "landscape",
+  "background_color": "#0d0b14",
+  "theme_color": "#1a1326",
+  "icons": [
+    {
+      "src": "/sprites/haven-base.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    }
+  ]
+}

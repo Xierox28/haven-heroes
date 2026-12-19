@@ -1,0 +1,12 @@
+node_modules
+.next
+out
+.env
+.env.local
+.env.*.local
+.local-db.*
+*.tsbuildinfo
+art-inbox
+*.log
+.DS_Store
+Thumbs.db
