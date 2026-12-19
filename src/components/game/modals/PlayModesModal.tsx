@@ -106,7 +106,7 @@ export function PlayModesModal({
 
           <div className="pixel-panel grid grid-cols-1 items-center gap-3 p-3 sm:grid-cols-[250px_1fr_165px]">
             <img
-              src="/sprites/ui/story-banner-wide.png"
+              src="/sprites/ui/story-banner-wide.webp"
               alt="Story"
               className="h-24 w-full rounded border-2 border-black object-cover pixelated"
             />

@@ -28,7 +28,7 @@ export function RightSidebar({
       >
         <div className="relative h-[74px] w-full overflow-hidden rounded border border-white/20">
           <img
-            src="/sprites/banner-anime-multiverse.png"
+            src="/sprites/banner-anime-multiverse.webp"
             alt={banner.name}
             onError={(e) => {
               e.currentTarget.src = featured?.sprite || FALLBACK_SPRITE;

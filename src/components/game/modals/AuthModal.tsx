@@ -41,7 +41,7 @@ export function AuthModal({ onSuccess }: AuthModalProps) {
       <div className="pixel-panel w-full max-w-md overflow-hidden">
         <div className="relative h-32 w-full overflow-hidden border-b-2 border-amber-400">
           <img
-            src="/sprites/banner-anime-multiverse.png"
+            src="/sprites/banner-anime-multiverse.webp"
             alt="Haven Heroes"
             className="h-full w-full object-cover pixelated"
           />

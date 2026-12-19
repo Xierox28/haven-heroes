@@ -59,7 +59,7 @@ const CHAPTER_SPECS: Array<{
 }> = [
   {
     name: "Infinity Castle",
-    bgSprite: "/sprites/bg-infinity-castle.png",
+    bgSprite: "/sprites/bg-infinity-castle.webp",
     element: "flame",
     stageNames: ["Lantern Path", "Stone Steps", "Wooden Gate", "Hall of Pillars", "Upper Moon Oni"],
     lootGearIds: ["wooden-katana", "nichirin-blade", "cloth-haori", "checkered-haori", "seed-charm"],
@@ -68,7 +68,7 @@ const CHAPTER_SPECS: Array<{
   },
   {
     name: "Shibuya Crossing",
-    bgSprite: "/sprites/bg-shibuya-crossing.png",
+    bgSprite: "/sprites/bg-shibuya-crossing.webp",
     element: "void",
     stageNames: ["Neon Scramble", "Station Exit", "Curtain Edge", "Subway Abyss", "Special Grade"],
     lootGearIds: ["jujutsu-coat", "inverted-spear", "gojo-blindfold", "cursed-finger", "leaf-headband"],
@@ -77,7 +77,7 @@ const CHAPTER_SPECS: Array<{
   },
   {
     name: "Grand Line",
-    bgSprite: "/sprites/bg-grand-line.png",
+    bgSprite: "/sprites/bg-grand-line.webp",
     element: "water",
     stageNames: ["Calm Harbor", "Sea Mist", "Cannon Deck", "Tempest Reef", "Sea Emperor"],
     lootGearIds: ["enma-katana", "straw-hat-relic", "nichirin-blade", "leaf-headband"],
@@ -86,7 +86,7 @@ const CHAPTER_SPECS: Array<{
   },
   {
     name: "Plantation 13",
-    bgSprite: "/sprites/bg-franxx-plantation.png",
+    bgSprite: "/sprites/bg-franxx-plantation.webp",
     element: "flame",
     stageNames: ["Sakura Dome", "Hangar Wing", "Glass Bridge", "Klaxosaur Front", "Gutenberg Dragon"],
     lootGearIds: ["franxx-plugsuit", "red-horns-band", "strelitzia-lance", "darling-core"],
@@ -95,7 +95,7 @@ const CHAPTER_SPECS: Array<{
   },
   {
     name: "Divine Citadel",
-    bgSprite: "/sprites/bg-divine-citadel.png",
+    bgSprite: "/sprites/bg-divine-citadel.webp",
     element: "light",
     stageNames: ["Cloud Gate", "Aurora Steps", "Starlight Sanctum", "Golden Throne", "Astral Overlord"],
     lootGearIds: ["divine-mantle", "strelitzia-lance", "darling-core", "straw-hat-relic"],
@@ -146,7 +146,7 @@ export const RAID_BOSSES: RaidBossDef[] = [
     name: "Upper Moon Oni",
     title: "Infinity Castle Warden",
     sprite: "/sprites/enemy-boss.png",
-    bgSprite: "/sprites/bg-infinity-castle.png",
+    bgSprite: "/sprites/bg-infinity-castle.webp",
     element: "flame",
     baseWave: 20,
     dropGearIds: ["enma-katana", "checkered-haori", "inverted-spear", "divine-mantle"],
@@ -185,7 +185,7 @@ export const RAID_BOSSES: RaidBossDef[] = [
     name: "Klaxosaur Dragon",
     title: "Plantation 13 Calamity",
     sprite: "/sprites/enemy-boss-klaxosaur.png",
-    bgSprite: "/sprites/bg-franxx-plantation.png",
+    bgSprite: "/sprites/bg-franxx-plantation.webp",
     element: "void",
     baseWave: 40,
     dropGearIds: ["franxx-plugsuit", "red-horns-band", "strelitzia-lance", "darling-core"],

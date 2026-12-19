@@ -225,7 +225,7 @@ export function BattleCanvas({
       return null;
     };
     loadImg(FALLBACK_SPRITE);
-    loadImg("/sprites/bg-infinity-castle.png");
+    loadImg("/sprites/bg-infinity-castle.webp");
     loadImg("/sprites/enemy-slime.png");
     loadImg("/sprites/enemy-boss.png");
 
@@ -843,7 +843,7 @@ export function BattleCanvas({
       }
 
       const activeWaveBg = propCfg.bgSprite ?? getWaveData(activeWave).bgSprite;
-      const bg = loadImg(activeWaveBg) || loadImg("/sprites/bg-infinity-castle.png");
+      const bg = loadImg(activeWaveBg) || loadImg("/sprites/bg-infinity-castle.webp");
       if (bg) {
         const scale = Math.max(w / bg.naturalWidth, h / bg.naturalHeight);
         const bw = bg.naturalWidth * scale;
