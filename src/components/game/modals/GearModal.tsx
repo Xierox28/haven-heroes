@@ -60,7 +60,8 @@ function getGradeBadgeClass(grade: GearGrade): string {
   }
 }
 
-const AUTO_SALVAGE_RARITIES: Rarity[] = ["common", "uncommon", "rare"];
+const AUTO_SALVAGE_RARITIES: Rarity[] = ["common", "uncommon", "rare", "epic", "legend"];
+const SELECT_RARITIES: Rarity[] = ["common", "uncommon", "rare", "epic", "legend", "mythic", "secret", "divine"];
 
 export function GearModal({
   player,
@@ -217,6 +218,13 @@ export function GearModal({
   const selectByGrade = (target: GearGrade) => {
     const matched = unequippedGear
       .filter((g) => (g.grade ?? getGearGrade(g.quality ?? 50)) === target)
+      .map((g) => g.id);
+    setSalvageIds((prev) => Array.from(new Set([...prev, ...matched])));
+  };
+
+  const selectByRarity = (rarity: Rarity) => {
+    const matched = unequippedGear
+      .filter((g) => g.rarity === rarity)
       .map((g) => g.id);
     setSalvageIds((prev) => Array.from(new Set([...prev, ...matched])));
   };
@@ -713,47 +721,65 @@ export function GearModal({
 
       {tab === "salvage" && (
         <div className="space-y-3">
-          <div className="pixel-panel flex flex-wrap items-center justify-between gap-2 p-2.5">
-            <div className="flex flex-wrap items-center gap-1.5">
-              <button
-                type="button"
-                onClick={() => selectByGrade("C")}
-                className="pixel-btn pixel-btn-blue px-3 py-1 text-[10px]"
-              >
-                SELECT ALL C
-              </button>
-              <button
-                type="button"
-                onClick={() => selectByGrade("B")}
-                className="pixel-btn pixel-btn-blue px-3 py-1 text-[10px]"
-              >
-                SELECT ALL B
-              </button>
-              <button
-                type="button"
-                onClick={() => setSalvageIds([])}
-                className="pixel-btn pixel-btn-crimson px-3 py-1 text-[10px]"
-              >
-                CLEAR
-              </button>
+          <div className="pixel-panel space-y-2 p-2.5">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="flex flex-wrap items-center gap-1.5">
+                <span className="text-[10px] font-black text-purple-200">GRADE:</span>
+                {(["C", "B", "A", "S"] as GearGrade[]).map((gr) => (
+                  <button
+                    key={gr}
+                    type="button"
+                    onClick={() => selectByGrade(gr)}
+                    className="pixel-btn pixel-btn-blue px-2.5 py-1 text-[10px]"
+                  >
+                    ALL {gr}
+                  </button>
+                ))}
+                <button
+                  type="button"
+                  onClick={() => setSalvageIds([])}
+                  className="pixel-btn pixel-btn-crimson px-3 py-1 text-[10px]"
+                >
+                  CLEAR ({salvageIds.length})
+                </button>
+              </div>
+
+              <div className="flex flex-wrap items-center gap-1.5">
+                <span className="text-[10px] font-black text-purple-200">AUTO-SALVAGE:</span>
+                {AUTO_SALVAGE_RARITIES.map((r) => (
+                  <button
+                    key={r}
+                    type="button"
+                    onClick={() => toggleAutoSalvage(r)}
+                    className={`rounded border-2 px-2 py-0.5 text-[10px] font-black uppercase ${
+                      autoSalvage[r]
+                        ? "border-emerald-300 bg-emerald-600 text-white"
+                        : "border-slate-600 bg-slate-900 text-slate-300"
+                    }`}
+                  >
+                    {RARITY_META[r].label}: {autoSalvage[r] ? "ON" : "OFF"}
+                  </button>
+                ))}
+              </div>
             </div>
 
-            <div className="flex flex-wrap items-center gap-1.5">
-              <span className="text-[10px] font-black text-purple-200">AUTO-SALVAGE:</span>
-              {AUTO_SALVAGE_RARITIES.map((r) => (
-                <button
-                  key={r}
-                  type="button"
-                  onClick={() => toggleAutoSalvage(r)}
-                  className={`rounded border-2 px-2 py-0.5 text-[10px] font-black uppercase ${
-                    autoSalvage[r]
-                      ? "border-emerald-300 bg-emerald-600 text-white"
-                      : "border-slate-600 bg-slate-900 text-slate-300"
-                  }`}
-                >
-                  {RARITY_META[r].label}: {autoSalvage[r] ? "ON" : "OFF"}
-                </button>
-              ))}
+            <div className="flex flex-wrap items-center gap-1.5 border-t border-purple-500/30 pt-2">
+              <span className="text-[10px] font-black text-amber-200">SELECT RARITY:</span>
+              {SELECT_RARITIES.map((r) => {
+                const count = unequippedGear.filter((g) => g.rarity === r).length;
+                return (
+                  <button
+                    key={r}
+                    type="button"
+                    disabled={count === 0}
+                    onClick={() => selectByRarity(r)}
+                    className="rounded border-2 border-white/20 bg-black/55 px-2 py-0.5 text-[10px] font-black uppercase hover:border-amber-300 disabled:opacity-35"
+                    style={{ color: RARITY_META[r].color }}
+                  >
+                    {RARITY_META[r].label} ({count})
+                  </button>
+                );
+              })}
             </div>
           </div>
 
