@@ -345,6 +345,35 @@ export function GameShell() {
     [activeMode, activeRaid, activeStoryStage, flashBanner, showToast]
   );
 
+  const handleRestartInfinite = useCallback(async () => {
+    try {
+      const res = await fetch("/api/game/wave", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ wave: 1, setWave: true }),
+      });
+      const data = (await res.json()) as { player?: Player };
+      if (res.ok && data.player) {
+        setState((prev) => (prev ? { ...prev, player: data.player! } : prev));
+      } else {
+        setState((prev) =>
+          prev ? { ...prev, player: { ...prev.player, currentWave: 1 } } : prev
+        );
+      }
+    } catch {
+      setState((prev) =>
+        prev ? { ...prev, player: { ...prev.player, currentWave: 1 } } : prev
+      );
+    } finally {
+      setActiveMode("infinite");
+      setActiveStoryStage(null);
+      setActiveRaid(null);
+      setRunNonce((n) => n + 1);
+      flashBanner("RESTARTED AT WAVE 1!", "gold");
+      showToast("Infinite reset to Wave 1 (Best Wave kept!)");
+    }
+  }, [flashBanner, showToast]);
+
   const handleCycleSpeed = () => {
     if (!state) return;
     if (speed === 1) {
@@ -472,6 +501,7 @@ export function GameShell() {
         onToggleAuto={() => setAutoUlt((a) => !a)}
         onToggleAutoRetryRaid={() => setAutoRetryRaid((v) => !v)}
         onToggleAutoNextStory={() => setAutoNextStory((v) => !v)}
+        onRestartInfinite={() => void handleRestartInfinite()}
         onOpenModal={setActiveModal}
         onLogout={() => void handleLogout()}
       />
@@ -710,6 +740,7 @@ export function GameShell() {
             setRunNonce((n) => n + 1);
             showToast("Infinite Mode active!");
           }}
+          onRestartInfinite={() => void handleRestartInfinite()}
           onStartStory={(stage: StoryStageDef) => {
             setActiveMode("story");
             setActiveStoryStage(stage);

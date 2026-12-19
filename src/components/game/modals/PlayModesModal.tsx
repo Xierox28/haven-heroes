@@ -27,6 +27,7 @@ interface PlayModesModalProps {
   onToggleAutoNextStory: () => void;
   onClose: () => void;
   onStartInfinite: () => void;
+  onRestartInfinite: () => void;
   onStartStory: (stage: StoryStageDef) => void;
   onStartRaid: (boss: RaidBossDef, difficulty: RaidDifficulty) => void;
 }
@@ -41,6 +42,7 @@ export function PlayModesModal({
   onToggleAutoNextStory,
   onClose,
   onStartInfinite,
+  onRestartInfinite,
   onStartStory,
   onStartRaid,
 }: PlayModesModalProps) {
@@ -158,6 +160,16 @@ export function PlayModesModal({
                 className="pixel-btn pixel-btn-blue mt-2 w-full py-1.5 text-[11px]"
               >
                 PLAY
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  onRestartInfinite();
+                  onClose();
+                }}
+                className="pixel-btn pixel-btn-crimson mt-1.5 w-full py-1 text-[10px]"
+              >
+                RESTART W1
               </button>
             </div>
 

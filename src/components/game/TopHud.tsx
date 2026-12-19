@@ -53,6 +53,7 @@ interface TopHudProps {
   onToggleAuto: () => void;
   onToggleAutoRetryRaid: () => void;
   onToggleAutoNextStory: () => void;
+  onRestartInfinite: () => void;
   onOpenModal: (modal: GameModalType) => void;
   onLogout: () => void;
 }
@@ -76,6 +77,7 @@ export function TopHud({
   onToggleAuto,
   onToggleAutoRetryRaid,
   onToggleAutoNextStory,
+  onRestartInfinite,
   onOpenModal,
   onLogout,
 }: TopHudProps) {
@@ -225,6 +227,17 @@ export function TopHud({
                 }`}
               >
                 NEXT {autoNextStory ? "ON" : "OFF"}
+              </button>
+            )}
+
+            {modeTone === "infinite" && wave > 1 && (
+              <button
+                type="button"
+                onClick={onRestartInfinite}
+                className="pixel-btn pixel-btn-crimson min-w-[108px] gap-1 px-3 py-1 text-xs"
+                title="Restart Infinite from Wave 1 (Best Wave is kept)"
+              >
+                RESET W1
               </button>
             )}
           </div>
