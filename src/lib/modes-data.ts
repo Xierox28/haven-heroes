@@ -57,8 +57,9 @@ export interface RaidBossDef {
 
 export function computeRecPowerForWave(waveNumber: number, isRaid = false): number {
   const data = getWaveData(waveNumber);
-  const divisor = isRaid ? 18 : data.isBoss ? 12 : 8;
-  return Math.max(80, Math.round(data.enemy.hp / divisor));
+  const effectiveHp = isRaid ? data.enemy.hp * 2.2 : data.enemy.hp;
+  const divisor = isRaid ? 68 : data.isBoss ? 30 : 18;
+  return Math.max(80, Math.round(effectiveHp / divisor));
 }
 
 export function formatRaidOddsLabel(odds: RaidOdds): string {
