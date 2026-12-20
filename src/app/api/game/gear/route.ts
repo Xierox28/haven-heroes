@@ -129,6 +129,12 @@ export async function POST(req: Request) {
         grade: nextGrade,
         stats: nextStats,
       });
+      if (!reforged) {
+        return NextResponse.json(
+          { error: "Failed to save reforged gear" },
+          { status: 500 }
+        );
+      }
       const teamPower = await recomputeAndSaveTeamPower(player.id);
       const [nextGear, updatedPlayer] = await Promise.all([
         getPlayerGear(player.id),
@@ -183,6 +189,12 @@ export async function POST(req: Request) {
         grade: bestGrade,
         stats: bestStats,
       });
+      if (!reforged) {
+        return NextResponse.json(
+          { error: "Failed to save reforged gear (check Supabase grade X constraint)" },
+          { status: 500 }
+        );
+      }
       const teamPower = await recomputeAndSaveTeamPower(player.id);
       const [nextGear, updatedPlayer] = await Promise.all([
         getPlayerGear(player.id),

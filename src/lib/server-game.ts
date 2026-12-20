@@ -682,13 +682,14 @@ export async function updatePlayerGear(
     if (patch.stats !== undefined) dbPatch.stats = patch.stats;
     if (patch.quality !== undefined) dbPatch.quality = patch.quality;
     if (patch.grade !== undefined) dbPatch.grade = patch.grade;
-    const { data } = await sb
+    const { data, error } = await sb
       .from("player_gear")
       .update(dbPatch)
       .eq("id", id)
       .eq("player_id", playerId)
       .select("*")
       .maybeSingle();
+    if (error) throw new Error(error.message);
     return data ? mapGearRow(data) : null;
   }
   return mutateLocalDb((db) => {

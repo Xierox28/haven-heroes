@@ -47,7 +47,7 @@ create table if not exists public.player_gear (
   rarity text not null,
   level int not null default 1,
   quality int not null default 50,
-  grade text not null default 'B' check (grade in ('S', 'A', 'B', 'C')),
+  grade text not null default 'B' check (grade in ('X', 'S', 'A', 'B', 'C')),
   stats jsonb not null default '{}'::jsonb,
   equipped_hero_id uuid references public.player_heroes(id) on delete set null,
   created_at timestamptz not null default now()
@@ -183,3 +183,5 @@ alter table public.players add column if not exists raid_wins int not null defau
 alter table public.players add column if not exists last_idle_claim_at timestamptz not null default now();
 alter table public.player_gear add column if not exists quality int not null default 50;
 alter table public.player_gear add column if not exists grade text not null default 'B';
+alter table public.player_gear drop constraint if exists player_gear_grade_check;
+alter table public.player_gear add constraint player_gear_grade_check check (grade in ('X', 'S', 'A', 'B', 'C'));
