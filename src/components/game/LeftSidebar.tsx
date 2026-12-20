@@ -64,7 +64,7 @@ export function LeftSidebar({
   ];
 
   return (
-    <div className="pointer-events-auto absolute left-3 top-1/2 z-20 flex -translate-y-1/2 flex-col gap-2">
+    <div className="haven-hud-left pointer-events-auto absolute left-3 top-1/2 z-20 flex flex-col gap-2">
       {items.map((item) => {
         const isActive = activeModal === item.id;
         return (

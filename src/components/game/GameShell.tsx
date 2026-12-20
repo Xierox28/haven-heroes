@@ -29,6 +29,7 @@ import { HeroesModal } from "./modals/HeroesModal";
 import { LeaderboardModal } from "./modals/LeaderboardModal";
 import { PlayModesModal } from "./modals/PlayModesModal";
 import { RedeemModal } from "./modals/RedeemModal";
+import { SettingsModal, type DisplayMode } from "./modals/SettingsModal";
 import { SummonModal } from "./modals/SummonModal";
 import {
   getChapterForStage,
@@ -64,6 +65,8 @@ export function GameShell() {
   const [autoUlt, setAutoUlt] = useState(true);
   const [autoRetryRaid, setAutoRetryRaid] = useState(true);
   const [autoNextStory, setAutoNextStory] = useState(true);
+  const [displayMode, setDisplayMode] = useState<DisplayMode>("auto");
+  const [detectedMode, setDetectedMode] = useState<"pc" | "ipad" | "mobile">("pc");
   const [qolLoaded, setQolLoaded] = useState(false);
   const [telemetry, setTelemetry] = useState<PartyTelemetry[]>([]);
   const [bossTelemetry, setBossTelemetry] = useState<BossTelemetry>({
@@ -101,9 +104,25 @@ export function GameShell() {
         if (typeof parsed.autoUlt === "boolean") setAutoUlt(parsed.autoUlt);
         if (typeof parsed.autoRetryRaid === "boolean") setAutoRetryRaid(parsed.autoRetryRaid);
         if (typeof parsed.autoNextStory === "boolean") setAutoNextStory(parsed.autoNextStory);
+        const dm = (parsed as { displayMode?: DisplayMode }).displayMode;
+        if (dm === "auto" || dm === "pc" || dm === "ipad" || dm === "mobile") {
+          setDisplayMode(dm);
+        }
       }
     } catch {}
     setQolLoaded(true);
+  }, []);
+
+  useEffect(() => {
+    const updateDetected = () => {
+      const w = window.innerWidth;
+      if (w < 820) setDetectedMode("mobile");
+      else if (w < 1280) setDetectedMode("ipad");
+      else setDetectedMode("pc");
+    };
+    updateDetected();
+    window.addEventListener("resize", updateDetected);
+    return () => window.removeEventListener("resize", updateDetected);
   }, []);
 
   useEffect(() => {
@@ -111,10 +130,10 @@ export function GameShell() {
     try {
       localStorage.setItem(
         "haven_qol_v1",
-        JSON.stringify({ speed, autoUlt, autoRetryRaid, autoNextStory })
+        JSON.stringify({ speed, autoUlt, autoRetryRaid, autoNextStory, displayMode })
       );
     } catch {}
-  }, [qolLoaded, speed, autoUlt, autoRetryRaid, autoNextStory]);
+  }, [qolLoaded, speed, autoUlt, autoRetryRaid, autoNextStory, displayMode]);
 
   useEffect(() => {
     if (state && speed === 3 && !state.player.speed3xUnlocked) {
@@ -258,6 +277,17 @@ export function GameShell() {
           cleared: true,
           mode: activeMode,
         };
+        if (state?.player?.id) {
+          try {
+            const raw = localStorage.getItem(`haven_auto_salvage_${state.player.id}`);
+            if (raw) {
+              const map = JSON.parse(raw) as Record<string, boolean>;
+              body.autoSalvageRarities = Object.entries(map)
+                .filter(([, on]) => Boolean(on))
+                .map(([r]) => r);
+            }
+          } catch {}
+        }
         if (activeMode === "story" && activeStoryStage) {
           body.stageId = activeStoryStage.id;
         } else if (activeMode === "raid" && activeRaid) {
@@ -275,9 +305,16 @@ export function GameShell() {
         const data = (await res.json()) as {
           player?: Player;
           rewards?: { gems?: number; seeds?: number; crystals?: number; ore?: number };
+          autoSalvagedCount?: number;
           droppedGear?: PlayerGear | null;
           droppedGears?: PlayerGear[];
         };
+
+        if ((data.autoSalvagedCount ?? 0) > 0) {
+          showToast(
+            `Auto-Salvaged ${data.autoSalvagedCount} gear -> +${formatNum(data.rewards?.ore ?? 0)} ORE!`
+          );
+        }
 
         const drops =
           data.droppedGears && data.droppedGears.length > 0
@@ -464,8 +501,10 @@ export function GameShell() {
     (h) => h.partySlot !== null && h.partySlot >= 0 && h.partySlot < 4
   );
 
+  const effectiveDevice = displayMode === "auto" ? detectedMode : displayMode;
+
   return (
-    <main className="relative h-screen w-screen overflow-hidden bg-[#0d0b14] select-none">
+    <main className={`haven-ui-scale-${effectiveDevice} relative h-screen w-screen overflow-hidden bg-[#0d0b14] select-none`}>
       <BattleCanvas
         config={battleConfig}
         speed={speed}
@@ -826,6 +865,17 @@ export function GameShell() {
         <LeaderboardModal
           entries={state.leaderboard}
           currentPlayerId={state.player.id}
+          onClose={() => setActiveModal(null)}
+        />
+      )}
+
+      {activeModal === "settings" && (
+        <SettingsModal
+          displayMode={displayMode}
+          onChangeDisplayMode={(m) => {
+            setDisplayMode(m);
+            showToast(`Display mode: ${m.toUpperCase()}`);
+          }}
           onClose={() => setActiveModal(null)}
         />
       )}

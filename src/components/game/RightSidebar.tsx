@@ -20,7 +20,7 @@ export function RightSidebar({
   const featured = getHeroById(banner.featuredHeroIds[0] ?? "zero-two-haven", customHeroes);
 
   return (
-    <div className="pointer-events-auto absolute right-3 bottom-28 z-20 flex flex-col items-end gap-2.5">
+    <div className="haven-hud-right pointer-events-auto absolute right-3 bottom-28 z-20 flex flex-col items-end gap-2.5">
       <button
         type="button"
         onClick={() => onOpenModal("summon")}

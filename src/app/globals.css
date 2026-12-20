@@ -110,6 +110,38 @@ body {
   line-height: 1.4 !important;
 }
 
+.haven-ui-scale-pc {
+  --hud-scale: 1;
+}
+
+.haven-ui-scale-ipad {
+  --hud-scale: 0.92;
+}
+
+.haven-ui-scale-mobile {
+  --hud-scale: 0.72;
+}
+
+.haven-hud-scalable {
+  transform: scale(var(--hud-scale, 1));
+  transform-origin: top center;
+}
+
+.haven-hud-left {
+  transform: translateY(-50%) scale(var(--hud-scale, 1));
+  transform-origin: left center;
+}
+
+.haven-hud-right {
+  transform: scale(var(--hud-scale, 1));
+  transform-origin: bottom right;
+}
+
+.haven-hud-bottom {
+  transform: scale(var(--hud-scale, 1));
+  transform-origin: bottom center;
+}
+
 .pixel-btn:hover:not(:disabled) {
   filter: drop-shadow(0 3px 0 #09070f) brightness(1.1);
 }

@@ -11,6 +11,7 @@ import {
   Pause,
   Play,
   Plus,
+  Settings,
   ShieldCheck,
   Skull,
   Users,
@@ -32,7 +33,8 @@ export type GameModalType =
   | "gear"
   | "shop"
   | "ranks"
-  | "codes";
+  | "codes"
+  | "settings";
 
 interface TopHudProps {
   player: Player;
@@ -99,7 +101,7 @@ export function TopHud({
     : 0;
 
   return (
-    <div className="pointer-events-none absolute inset-x-0 top-0 z-20 flex flex-col items-center gap-1.5 px-2.5 pt-2">
+    <div className="haven-hud-scalable pointer-events-none absolute inset-x-0 top-0 z-20 flex flex-col items-center gap-1.5 px-2.5 pt-2">
       {latestAnn && (
         <div className="pointer-events-auto flex max-w-3xl items-center gap-2 rounded-md border border-amber-400/70 bg-gradient-to-r from-[#241133]/95 via-[#3b1232]/95 to-[#241133]/95 px-3 py-1 text-xs font-bold tracking-wide text-amber-200 shadow-lg">
           <Megaphone className="h-3.5 w-3.5 shrink-0 text-pink-400" />
@@ -327,6 +329,15 @@ export function TopHud({
                 <span className="text-[9px] font-black leading-none">ADMIN</span>
               </Link>
             )}
+
+            <button
+              type="button"
+              onClick={() => onOpenModal("settings")}
+              title="Display Settings"
+              className="pixel-btn pixel-btn-gold h-[52px] w-[46px] p-0"
+            >
+              <Settings className="h-5 w-5" />
+            </button>
 
             <button
               type="button"

@@ -1,8 +1,8 @@
 import { NextResponse } from "next/server";
 import {
   createGearInstance,
+  getSalvageValue,
   getWaveData,
-  RARITY_ORDER,
   rollGearDrop,
 } from "@/lib/game-data";
 import {
@@ -13,6 +13,7 @@ import {
   STORY_STAGE_COUNT,
   type PlayModeType,
   type RaidDifficulty,
+  type RaidOdds,
 } from "@/lib/modes-data";
 import {
   getServerEvent,
@@ -33,26 +34,45 @@ function applyXp(level: number, xp: number, gain: number): { level: number; xp: 
   return { level: nextLevel, xp: nextXp };
 }
 
-function rollRaidRarity(
-  difficulty: RaidDifficulty,
-  minRarity: Rarity,
-  luckMult: number
-): Rarity {
-  const minIdx = Math.max(0, RARITY_ORDER.indexOf(minRarity));
-  const mythicIdx = RARITY_ORDER.indexOf("mythic");
-  const legendIdx = RARITY_ORDER.indexOf("legend");
-  const roll = Math.random() * 100 / Math.max(1, luckMult);
-
-  let pickedIdx = minIdx;
-  if (difficulty === "abyss") {
-    pickedIdx = roll < 45 ? mythicIdx : Math.max(minIdx, legendIdx);
-  } else if (difficulty === "hard") {
-    pickedIdx = roll < 22 ? mythicIdx : Math.max(minIdx, legendIdx);
-  } else {
-    if (roll < 8) pickedIdx = mythicIdx;
-    else if (roll < 38) pickedIdx = legendIdx;
+function rollRaidRarity(odds: RaidOdds, fallbackRarity: Rarity): Rarity {
+  const entries: Array<{ rarity: Rarity; weight: number }> = [];
+  if ((odds.mythic ?? 0) > 0) entries.push({ rarity: "mythic", weight: odds.mythic! });
+  if ((odds.legend ?? 0) > 0) entries.push({ rarity: "legend", weight: odds.legend! });
+  if ((odds.epic ?? 0) > 0) entries.push({ rarity: "epic", weight: odds.epic! });
+  const total = entries.reduce((sum, e) => sum + e.weight, 0);
+  if (total <= 0) return fallbackRarity;
+  let roll = Math.random() * total;
+  for (const e of entries) {
+    roll -= e.weight;
+    if (roll <= 0) return e.rarity;
   }
-  return RARITY_ORDER[Math.max(minIdx, pickedIdx)] ?? minRarity;
+  return entries[entries.length - 1]?.rarity ?? fallbackRarity;
+}
+
+function splitAutoSalvageDrops(
+  drops: Omit<PlayerGear, "id" | "playerId">[],
+  autoSalvageSet: Set<Rarity>
+): {
+  kept: Omit<PlayerGear, "id" | "playerId">[];
+  salvagedCount: number;
+  salvagedOre: number;
+  salvagedSeeds: number;
+} {
+  const kept: Omit<PlayerGear, "id" | "playerId">[] = [];
+  let salvagedCount = 0;
+  let salvagedOre = 0;
+  let salvagedSeeds = 0;
+  for (const d of drops) {
+    if (autoSalvageSet.has(d.rarity)) {
+      const val = getSalvageValue(d.rarity, d.level);
+      salvagedCount += 1;
+      salvagedOre += val.ore;
+      salvagedSeeds += val.seeds;
+    } else {
+      kept.push(d);
+    }
+  }
+  return { kept, salvagedCount, salvagedOre, salvagedSeeds };
 }
 
 export async function POST(req: Request) {
@@ -69,8 +89,12 @@ export async function POST(req: Request) {
       raidId?: string;
       difficulty?: RaidDifficulty;
       success?: boolean;
+      autoSalvageRarities?: Rarity[];
     };
     const player = auth.player;
+    const autoSalvageSet = new Set<Rarity>(
+      Array.isArray(body.autoSalvageRarities) ? body.autoSalvageRarities : []
+    );
     const now = new Date().toISOString();
 
     if (typeof body.setWave === "number") {
@@ -125,15 +149,16 @@ export async function POST(req: Request) {
         pendingDrops.push(createGearInstance(pickedId));
       }
 
-      const dropRes = await insertGearDropsWithLimit(player.id, pendingDrops);
+      const split = splitAutoSalvageDrops(pendingDrops, autoSalvageSet);
+      const dropRes = await insertGearDropsWithLimit(player.id, split.kept);
       const nextStoryProgress =
         idx === player.storyProgress
           ? Math.min(STORY_STAGE_COUNT, player.storyProgress + 1)
           : player.storyProgress;
       const xpRes = applyXp(player.level, player.xp, rewardXp);
 
-      const totalOre = baseOre + dropRes.autoSalvagedOre;
-      const totalSeeds = rewardSeeds + dropRes.autoSalvagedSeeds;
+      const totalOre = baseOre + split.salvagedOre + dropRes.autoSalvagedOre;
+      const totalSeeds = rewardSeeds + split.salvagedSeeds + dropRes.autoSalvagedSeeds;
 
       const updated = await updatePlayer(player.id, {
         level: xpRes.level,
@@ -155,6 +180,7 @@ export async function POST(req: Request) {
           xp: rewardXp,
           ore: totalOre,
         },
+        autoSalvagedCount: split.salvagedCount,
         droppedGear: dropRes.inserted[0] ?? null,
         droppedGears: dropRes.inserted,
       });
@@ -181,15 +207,16 @@ export async function POST(req: Request) {
       for (let i = 0; i < dropCount; i++) {
         const pickedId =
           boss.dropGearIds[Math.floor(Math.random() * boss.dropGearIds.length)];
-        const rarity = rollRaidRarity(difficulty, diff.minRarity, luckMult);
+        const rarity = rollRaidRarity(diff.odds, diff.minRarity);
         const minQuality = difficulty === "abyss" ? 55 : difficulty === "hard" ? 35 : 15;
         pendingDrops.push(createGearInstance(pickedId, rarity, minQuality));
       }
 
-      const dropRes = await insertGearDropsWithLimit(player.id, pendingDrops);
+      const split = splitAutoSalvageDrops(pendingDrops, autoSalvageSet);
+      const dropRes = await insertGearDropsWithLimit(player.id, split.kept);
       const xpRes = applyXp(player.level, player.xp, rewardXp);
-      const totalOre = baseOre + dropRes.autoSalvagedOre;
-      const totalSeeds = rewardSeeds + dropRes.autoSalvagedSeeds;
+      const totalOre = baseOre + split.salvagedOre + dropRes.autoSalvagedOre;
+      const totalSeeds = rewardSeeds + split.salvagedSeeds + dropRes.autoSalvagedSeeds;
 
       const updated = await updatePlayer(player.id, {
         level: xpRes.level,
@@ -211,6 +238,7 @@ export async function POST(req: Request) {
           xp: rewardXp,
           ore: totalOre,
         },
+        autoSalvagedCount: split.salvagedCount,
         droppedGear: dropRes.inserted[0] ?? null,
         droppedGears: dropRes.inserted,
       });
@@ -250,9 +278,10 @@ export async function POST(req: Request) {
     if (Math.random() < waveData.gearDropChance) {
       pendingDrops.push(rollGearDrop(waveNum, luckMult));
     }
-    const dropRes = await insertGearDropsWithLimit(player.id, pendingDrops);
-    const totalOre = baseOre + dropRes.autoSalvagedOre;
-    const totalSeeds = rewardSeeds + dropRes.autoSalvagedSeeds;
+    const split = splitAutoSalvageDrops(pendingDrops, autoSalvageSet);
+    const dropRes = await insertGearDropsWithLimit(player.id, split.kept);
+    const totalOre = baseOre + split.salvagedOre + dropRes.autoSalvagedOre;
+    const totalSeeds = rewardSeeds + split.salvagedSeeds + dropRes.autoSalvagedSeeds;
 
     const updated = await updatePlayer(player.id, {
       level: xpRes.level,
@@ -275,6 +304,7 @@ export async function POST(req: Request) {
         xp: rewardXp,
         ore: totalOre,
       },
+      autoSalvagedCount: split.salvagedCount,
       droppedGear: dropRes.inserted[0] ?? null,
       droppedGears: dropRes.inserted,
     });

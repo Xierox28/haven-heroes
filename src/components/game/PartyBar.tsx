@@ -36,7 +36,7 @@ export function PartyBar({
   });
 
   return (
-    <div className="pointer-events-none absolute inset-x-0 bottom-3 z-20 flex flex-col items-center gap-1.5 px-3">
+    <div className="haven-hud-bottom pointer-events-none absolute inset-x-0 bottom-3 z-20 flex flex-col items-center gap-1.5 px-3">
       <div className="pixel-panel pointer-events-auto flex items-center gap-2 rounded-full px-4 py-1 text-sm font-black text-amber-300">
         <img src="/sprites/ui/power-bolt.png" alt="Power" className="h-5 w-5 object-contain pixelated" />
         TEAM POWER: <span className="text-white">{formatNum(teamPower)}</span>
