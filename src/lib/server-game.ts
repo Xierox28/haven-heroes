@@ -1032,6 +1032,8 @@ export async function getLeaderboard(limit = 20): Promise<LeaderboardEntry[]> {
     bestWave: p.bestWave,
     teamPower: p.teamPower,
     level: p.level,
+    raidWins: p.raidWins ?? 0,
+    storyProgress: p.storyProgress ?? 0,
   }));
 }
 

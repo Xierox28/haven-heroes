@@ -251,6 +251,50 @@ export interface LeaderboardEntry {
   bestWave: number;
   teamPower: number;
   level: number;
+  raidWins: number;
+  storyProgress: number;
+}
+
+export interface InspectGearView {
+  id: string;
+  gearId: string;
+  slot: GearSlot;
+  rarity: Rarity;
+  level: number;
+  grade: GearGrade;
+  name?: string;
+  sprite?: string;
+}
+
+export interface InspectHeroView {
+  id: string;
+  heroId: string;
+  name: string;
+  rarity: Rarity;
+  level: number;
+  stars: number;
+  teamSlot: number;
+  power: number;
+  sprite?: string;
+  element?: HeroElement;
+  heroClass?: HeroClass;
+  gear: InspectGearView[];
+}
+
+export interface InspectPlayerPayload {
+  id: string;
+  username: string;
+  level: number;
+  teamPower: number;
+  bestWave: number;
+  storyProgress: number;
+  storyTotal: number;
+  raidWins: number;
+  collectionCount: number;
+  totalHeroes: number;
+  pityMythic: number;
+  lastOnlineAt?: string;
+  team: InspectHeroView[];
 }
 
 export interface SummonResultItem {
