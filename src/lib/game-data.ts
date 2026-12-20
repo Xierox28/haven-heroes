@@ -774,11 +774,98 @@ export function getGearUpgradeCost(level: number, rarity: Rarity): number {
 
 export function getGearGrade(quality: number): GearGrade {
   const q = Number.isFinite(quality) ? quality : 50;
+  if (q >= 100) return "X";
   if (q >= 90) return "S";
   if (q >= 70) return "A";
   if (q >= 45) return "B";
   return "C";
 }
+
+export const CRAFT_COSTS: Record<"legend" | "mythic", number> = {
+  legend: 220,
+  mythic: 550,
+};
+
+export interface GearSetBonus {
+  id: "franxx" | "jjk" | "slayer";
+  name: string;
+  color: string;
+  gearIds: string[];
+  bonus2Label: string;
+  bonus4Label: string;
+  bonus2: { atkPct?: number; critRate?: number; critDmg?: number; atkSpd?: number; skillHaste?: number; hpPct?: number };
+  bonus4: { atkPct?: number; critRate?: number; critDmg?: number; atkSpd?: number; skillHaste?: number; hpPct?: number };
+}
+
+export const GEAR_SETS: GearSetBonus[] = [
+  {
+    id: "franxx",
+    name: "Franxx Set",
+    color: "#f472b6",
+    gearIds: ["strelitzia-lance", "franxx-plugsuit", "red-horns-band", "darling-core"],
+    bonus2Label: "CDMG +25%",
+    bonus4Label: "CRIT +15%, ATK +20%",
+    bonus2: { critDmg: 0.25 },
+    bonus4: { critRate: 0.15, atkPct: 0.2 },
+  },
+  {
+    id: "jjk",
+    name: "JJK Set",
+    color: "#a855f7",
+    gearIds: ["inverted-spear", "jujutsu-coat", "gojo-blindfold", "cursed-finger"],
+    bonus2Label: "HASTE +15%",
+    bonus4Label: "ATK +22%, HP +15%",
+    bonus2: { skillHaste: 0.15 },
+    bonus4: { atkPct: 0.22, hpPct: 0.15 },
+  },
+  {
+    id: "slayer",
+    name: "Slayer Set",
+    color: "#fb923c",
+    gearIds: ["nichirin-blade", "enma-katana", "checkered-haori", "straw-hat-relic"],
+    bonus2Label: "ATK +18%",
+    bonus4Label: "SPD +0.25, CDMG +20%",
+    bonus2: { atkPct: 0.18 },
+    bonus4: { atkSpd: 0.25, critDmg: 0.2 },
+  },
+];
+
+export function getGearSetForId(gearId: string): GearSetBonus | undefined {
+  return GEAR_SETS.find((s) => s.gearIds.includes(gearId));
+}
+
+export function getActiveSetBonuses(equippedGear: PlayerGear[]): Array<{
+  set: GearSetBonus;
+  count: number;
+  has2: boolean;
+  has4: boolean;
+}> {
+  const counts = new Map<string, number>();
+  for (const g of equippedGear) {
+    const s = getGearSetForId(g.gearId);
+    if (s) counts.set(s.id, (counts.get(s.id) ?? 0) + 1);
+  }
+  return GEAR_SETS.map((set) => {
+    const count = counts.get(set.id) ?? 0;
+    return { set, count, has2: count >= 2, has4: count >= 4 };
+  }).filter((x) => x.count > 0);
+}
+
+export const GEAR_PASSIVES: Record<
+  string,
+  { label: string; atkPct?: number; hpPct?: number; critRate?: number; critDmg?: number; skillHaste?: number; atkSpd?: number }
+> = {
+  "strelitzia-lance": { label: "ATK +12%", atkPct: 0.12 },
+  "divine-mantle": { label: "HP +18%", hpPct: 0.18 },
+  "darling-core": { label: "CRIT +8%, CDMG +22%", critRate: 0.08, critDmg: 0.22 },
+  "enma-katana": { label: "CDMG +25%", critDmg: 0.25 },
+  "franxx-plugsuit": { label: "HP +12%, HASTE +6%", hpPct: 0.12, skillHaste: 0.06 },
+  "red-horns-band": { label: "ATK +10%, CRIT +5%", atkPct: 0.1, critRate: 0.05 },
+  "straw-hat-relic": { label: "SPD +0.15, ATK +8%", atkSpd: 0.15, atkPct: 0.08 },
+  "inverted-spear": { label: "CRIT +6%", critRate: 0.06 },
+  "gojo-blindfold": { label: "HASTE +10%", skillHaste: 0.1 },
+  "checkered-haori": { label: "HP +10%", hpPct: 0.1 },
+};
 
 const REFORGE_ORE_COSTS: Record<Rarity, number> = {
   common: 8,
@@ -861,6 +948,7 @@ export function computeHeroStats(
   let flatAtk = 0;
   let flatHp = 0;
   let atkPct = 0;
+  let hpPct = 0;
   let critRate = hero.critRate + cls.bonusCritRate;
   let critDmg = hero.critDmg;
   let atkSpd = hero.baseAtkSpd;
@@ -879,10 +967,39 @@ export function computeHeroStats(
     critDmg += (g.stats.critDmg ?? 0) * subMult;
     atkSpd += (g.stats.atkSpd ?? 0) * subMult;
     skillHaste += (g.stats.skillHaste ?? 0) * subMult;
+
+    const passive = GEAR_PASSIVES[g.gearId];
+    if (passive && RARITY_ORDER.indexOf(g.rarity) >= RARITY_ORDER.indexOf("epic")) {
+      atkPct += passive.atkPct ?? 0;
+      hpPct += passive.hpPct ?? 0;
+      critRate += passive.critRate ?? 0;
+      critDmg += passive.critDmg ?? 0;
+      atkSpd += passive.atkSpd ?? 0;
+      skillHaste += passive.skillHaste ?? 0;
+    }
+  }
+
+  for (const entry of getActiveSetBonuses(equippedGear)) {
+    if (entry.has2) {
+      atkPct += entry.set.bonus2.atkPct ?? 0;
+      hpPct += entry.set.bonus2.hpPct ?? 0;
+      critRate += entry.set.bonus2.critRate ?? 0;
+      critDmg += entry.set.bonus2.critDmg ?? 0;
+      atkSpd += entry.set.bonus2.atkSpd ?? 0;
+      skillHaste += entry.set.bonus2.skillHaste ?? 0;
+    }
+    if (entry.has4) {
+      atkPct += entry.set.bonus4.atkPct ?? 0;
+      hpPct += entry.set.bonus4.hpPct ?? 0;
+      critRate += entry.set.bonus4.critRate ?? 0;
+      critDmg += entry.set.bonus4.critDmg ?? 0;
+      atkSpd += entry.set.bonus4.atkSpd ?? 0;
+      skillHaste += entry.set.bonus4.skillHaste ?? 0;
+    }
   }
 
   const atk = Math.round((hero.baseAtk * cls.atkMult * levelMult * starMult + flatAtk) * (1 + atkPct));
-  const hp = Math.round(hero.baseHp * cls.hpMult * levelMult * starMult + flatHp);
+  const hp = Math.round((hero.baseHp * cls.hpMult * levelMult * starMult + flatHp) * (1 + hpPct));
   const clampedCritRate = Math.min(0.95, Math.max(0.05, critRate));
   const clampedSkillHaste = Math.min(0.6, Math.max(0, skillHaste));
   const effectiveCritMult = 1 + clampedCritRate * (critDmg - 1);

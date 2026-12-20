@@ -14,7 +14,7 @@ export type BattleSpeed = 1 | 2 | 3;
 
 export type GearSlot = "weapon" | "armor" | "accessory" | "relic";
 
-export type GearGrade = "S" | "A" | "B" | "C";
+export type GearGrade = "X" | "S" | "A" | "B" | "C";
 
 export type HeroElement =
   | "flame"

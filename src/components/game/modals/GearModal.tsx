@@ -1,15 +1,20 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
-import { Check, Hammer, Trash2 } from "lucide-react";
+import { Check, Hammer, Lock, Sparkles, Trash2, Unlock } from "lucide-react";
 import {
+  CRAFT_COSTS,
   FALLBACK_SPRITE,
   GEAR_BAG_LIMIT,
   GEAR_BY_ID,
+  GEAR_PASSIVES,
   GEAR_SLOTS,
   RARITY_META,
+  RARITY_ORDER,
   computeHeroStats,
+  getActiveSetBonuses,
   getGearGrade,
+  getGearSetForId,
   getGearUpgradeCost,
   getHeroById,
   getReforgeCost,
@@ -49,6 +54,8 @@ function formatSubStats(stats: GearSubStats): string[] {
 
 function getGradeBadgeClass(grade: GearGrade): string {
   switch (grade) {
+    case "X":
+      return "border-pink-200 bg-gradient-to-br from-fuchsia-500 via-amber-400 to-cyan-400 text-[#12061c] shadow-[0_0_8px_rgba(244,114,182,0.85)]";
     case "S":
       return "border-yellow-200 bg-amber-500 text-[#1b0e04]";
     case "A":
@@ -81,16 +88,20 @@ export function GearModal({
     [heroes]
   );
 
-  const [tab, setTab] = useState<"gear" | "reforge" | "salvage">("gear");
+  const [tab, setTab] = useState<"gear" | "reforge" | "craft" | "salvage">("gear");
   const [selectedHeroId, setSelectedHeroId] = useState<string>(partyFirst[0]?.id ?? "");
   const [selectedGearId, setSelectedGearId] = useState<string>(gear[0]?.id ?? "");
   const [slotFilter, setSlotFilter] = useState<GearSlot | "all">("all");
+  const [craftSlot, setCraftSlot] = useState<GearSlot>("weapon");
+  const [autoReforgeTarget, setAutoReforgeTarget] = useState<"A" | "S" | "X">("S");
   const [salvageIds, setSalvageIds] = useState<string[]>([]);
   const [autoSalvage, setAutoSalvage] = useState<Record<string, boolean>>({});
+  const [lockedMap, setLockedMap] = useState<Record<string, boolean>>({});
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
 
   const storageKey = `haven_auto_salvage_${player.id}`;
+  const lockKey = `haven_gear_locks_${player.id}`;
   useEffect(() => {
     try {
       const raw = localStorage.getItem(storageKey);
@@ -98,8 +109,24 @@ export function GearModal({
         const parsed = JSON.parse(raw) as Record<string, boolean>;
         if (parsed && typeof parsed === "object") setAutoSalvage(parsed);
       }
+      const rawLocks = localStorage.getItem(lockKey);
+      if (rawLocks) {
+        const parsedL = JSON.parse(rawLocks) as Record<string, boolean>;
+        if (parsedL && typeof parsedL === "object") setLockedMap(parsedL);
+      }
     } catch {}
-  }, [storageKey]);
+  }, [storageKey, lockKey]);
+
+  const toggleLock = (gearId: string) => {
+    setLockedMap((prev) => {
+      const next = { ...prev, [gearId]: !prev[gearId] };
+      if (!next[gearId]) delete next[gearId];
+      try {
+        localStorage.setItem(lockKey, JSON.stringify(next));
+      } catch {}
+      return next;
+    });
+  };
 
   const toggleAutoSalvage = (rarity: Rarity) => {
     setAutoSalvage((prev) => {
@@ -138,9 +165,26 @@ export function GearModal({
     gear.find((g) => g.id === selectedGearId) ?? inventory[0] ?? null;
 
   const unequippedGear = useMemo(
-    () => gear.filter((g) => !g.equippedHeroId),
-    [gear]
+    () => gear.filter((g) => !g.equippedHeroId && !lockedMap[g.id]),
+    [gear, lockedMap]
   );
+
+  const activeSetBonuses = useMemo(
+    () => getActiveSetBonuses(equippedOnHero),
+    [equippedOnHero]
+  );
+
+  const compareDelta = useMemo(() => {
+    if (!selectedGear || !selectedHero || !selectedDef) return null;
+    if (selectedGear.equippedHeroId === selectedHero.id) return null;
+    const currentPow = computeHeroStats(selectedDef, selectedHero, equippedOnHero).power;
+    const swapped = [
+      ...equippedOnHero.filter((g) => g.slot !== selectedGear.slot),
+      selectedGear,
+    ];
+    const nextPow = computeHeroStats(selectedDef, selectedHero, swapped).power;
+    return nextPow - currentPow;
+  }, [selectedGear, selectedHero, selectedDef, equippedOnHero]);
 
   const salvagePreview = useMemo(() => {
     let totalOre = 0;
@@ -170,13 +214,27 @@ export function GearModal({
         error?: string;
         seedsGained?: number;
         oreGained?: number;
+        rolls?: number;
+        hitTarget?: boolean;
+        craftedGear?: PlayerGear | null;
       };
       if (!res.ok || !data.player || !data.gear) {
         setNotice(data.error ?? "Gear action failed");
         return;
       }
       onUpdated({ player: data.player, gear: data.gear });
-      if (data.oreGained || data.seedsGained) {
+      if (data.craftedGear) {
+        setSelectedGearId(data.craftedGear.id);
+        setNotice(
+          `Crafted [${data.craftedGear.rarity.toUpperCase()}] ${data.craftedGear.name ?? data.craftedGear.gearId} (${data.craftedGear.grade} ${data.craftedGear.quality}%)!`
+        );
+      } else if (typeof data.rolls === "number") {
+        setNotice(
+          data.hitTarget
+            ? `Auto-Reforge HIT target in ${data.rolls} roll(s)!`
+            : `Auto-Reforge ran ${data.rolls} roll(s) — out of Ore!`
+        );
+      } else if (data.oreGained || data.seedsGained) {
         const parts: string[] = [];
         if (data.oreGained) parts.push(`+${formatNum(data.oreGained)} Ore`);
         if (data.seedsGained) parts.push(`+${formatNum(data.seedsGained)} Seeds`);
@@ -268,6 +326,15 @@ export function GearModal({
             }`}
           >
             <Hammer className="h-3.5 w-3.5" /> REFORGE
+          </button>
+          <button
+            type="button"
+            onClick={() => setTab("craft")}
+            className={`pixel-btn gap-1.5 px-4 py-1.5 text-xs ${
+              tab === "craft" ? "pixel-btn-gold" : "pixel-btn-blue opacity-75"
+            }`}
+          >
+            <Sparkles className="h-3.5 w-3.5" /> CRAFT
           </button>
           <button
             type="button"
@@ -477,6 +544,23 @@ export function GearModal({
                     );
                   })}
                 </div>
+                {activeSetBonuses.length > 0 && (
+                  <div className="mt-2 flex flex-wrap gap-1.5 border-t border-purple-500/30 pt-2">
+                    {activeSetBonuses.map(({ set, count, has2, has4 }) => (
+                      <span
+                        key={set.id}
+                        className="rounded border px-1.5 py-0.5 text-[10px] font-black"
+                        style={{
+                          borderColor: set.color,
+                          color: has2 ? set.color : "#94a3b8",
+                          backgroundColor: "rgba(0,0,0,0.45)",
+                        }}
+                      >
+                        {set.name} {count}/4{has4 ? ` • ${set.bonus4Label}` : has2 ? ` • ${set.bonus2Label}` : ""}
+                      </span>
+                    ))}
+                  </div>
+                )}
               </div>
 
               {selectedGear ? (
@@ -495,9 +579,33 @@ export function GearModal({
                         <span className={`rounded border px-1 text-[10px] font-black ${getGradeBadgeClass(selectedGrade)}`}>
                           {selectedGrade}
                         </span>
+                        <button
+                          type="button"
+                          onClick={() => toggleLock(selectedGear.id)}
+                          title={lockedMap[selectedGear.id] ? "Unlock Gear" : "Lock Gear (protects from sell/salvage)"}
+                          className={`ml-auto rounded border p-1 ${
+                            lockedMap[selectedGear.id]
+                              ? "border-amber-300 bg-amber-500/30 text-amber-200"
+                              : "border-white/20 bg-black/45 text-slate-300 hover:text-white"
+                          }`}
+                        >
+                          {lockedMap[selectedGear.id] ? <Lock className="h-3.5 w-3.5" /> : <Unlock className="h-3.5 w-3.5" />}
+                        </button>
                       </div>
                       <div className="text-[10px] font-black uppercase" style={{ color: RARITY_META[selectedGear.rarity].color }}>
                         {RARITY_META[selectedGear.rarity].label} {selectedGear.slot} • LV {selectedGear.level} • {selectedQuality}%
+                      </div>
+                      <div className="mt-0.5 flex flex-wrap items-center gap-1.5 text-[10px] font-black">
+                        {getGearSetForId(selectedGear.gearId) && (
+                          <span style={{ color: getGearSetForId(selectedGear.gearId)!.color }}>
+                            [{getGearSetForId(selectedGear.gearId)!.name}]
+                          </span>
+                        )}
+                        {compareDelta !== null && (
+                          <span className={compareDelta >= 0 ? "text-emerald-300" : "text-rose-400"}>
+                            {compareDelta >= 0 ? `▲ +${formatNum(compareDelta)}` : `▼ ${formatNum(compareDelta)}`} PWR
+                          </span>
+                        )}
                       </div>
                     </div>
                   </div>
@@ -529,6 +637,12 @@ export function GearModal({
                         {s}
                       </span>
                     ))}
+                    {GEAR_PASSIVES[selectedGear.gearId] &&
+                      RARITY_ORDER.indexOf(selectedGear.rarity) >= RARITY_ORDER.indexOf("epic") && (
+                        <span className="rounded border border-fuchsia-400/60 bg-fuchsia-950/60 px-2 py-0.5 text-[10px] font-black text-fuchsia-200">
+                          PASSIVE: {GEAR_PASSIVES[selectedGear.gearId].label}
+                        </span>
+                      )}
                   </div>
 
                   <div className="mt-3 flex gap-1.5">
@@ -703,11 +817,48 @@ export function GearModal({
                         "Gear reforged!"
                       )
                     }
-                    className="pixel-btn pixel-btn-gold w-full gap-1.5 py-2.5 text-sm"
+                    className="pixel-btn pixel-btn-gold w-full gap-1.5 py-2 text-sm"
                   >
                     <Hammer className="h-4 w-4" />
-                    REFORGE ({formatNum(reforgeCost)} ORE)
+                    REFORGE x1 ({formatNum(reforgeCost)} ORE)
                   </button>
+
+                  <div className="rounded border border-fuchsia-500/45 bg-fuchsia-950/25 p-2.5">
+                    <div className="mb-1.5 flex items-center justify-between text-[11px] font-black text-fuchsia-200">
+                      <span>AUTO-REFORGE TARGET</span>
+                      <span className="text-amber-300">X = 100%</span>
+                    </div>
+                    <div className="grid grid-cols-3 gap-1.5">
+                      {(["A", "S", "X"] as const).map((gr) => (
+                        <button
+                          key={gr}
+                          type="button"
+                          onClick={() => setAutoReforgeTarget(gr)}
+                          className={`rounded border-2 py-1 text-xs font-black ${
+                            autoReforgeTarget === gr
+                              ? "border-amber-200 bg-amber-500 text-black"
+                              : "border-purple-500/40 bg-black/45 text-purple-200"
+                          }`}
+                        >
+                          {gr === "X" ? "X (100%)" : `≥ ${gr}`}
+                        </button>
+                      ))}
+                    </div>
+                    <button
+                      type="button"
+                      disabled={busy || ore < reforgeCost}
+                      onClick={() =>
+                        void runAction({
+                          action: "auto_reforge",
+                          gearInstanceId: selectedGear.id,
+                          targetGrade: autoReforgeTarget,
+                        })
+                      }
+                      className="pixel-btn pixel-btn-green mt-2 w-full py-2 text-xs"
+                    >
+                      AUTO-REFORGE TO {autoReforgeTarget}
+                    </button>
+                  </div>
                 </div>
               </>
             ) : (
@@ -715,6 +866,59 @@ export function GearModal({
                 Select a piece of gear to reforge.
               </div>
             )}
+          </div>
+        </div>
+      )}
+
+      {tab === "craft" && (
+        <div className="grid gap-4 lg:grid-cols-[1fr_1fr]">
+          <div className="pixel-panel space-y-3 p-4">
+            <h3 className="pixel-title text-base">CHOOSE SLOT</h3>
+            <div className="grid grid-cols-2 gap-2.5">
+              {GEAR_SLOTS.map((s) => (
+                <button
+                  key={s}
+                  type="button"
+                  onClick={() => setCraftSlot(s)}
+                  className={`flex items-center gap-3 rounded-lg border-2 p-3 text-left transition ${
+                    craftSlot === s
+                      ? "border-amber-300 bg-[#2d1f4f] ring-2 ring-amber-400/50"
+                      : "border-purple-500/35 bg-black/45 opacity-80 hover:opacity-100"
+                  }`}
+                >
+                  <img src={`/sprites/ui/slot-${s}.png`} alt={s} className="h-11 w-11 object-contain pixelated" />
+                  <span className="text-sm font-black uppercase text-white">{s}</span>
+                </button>
+              ))}
+            </div>
+          </div>
+
+          <div className="pixel-panel flex flex-col justify-between space-y-3 p-4">
+            <div>
+              <h3 className="pixel-title text-base">BLACKSMITH CRAFT (ORE ONLY)</h3>
+              <p className="mt-1 text-xs font-bold text-purple-200/90">
+                Your Ore: <span className="text-cyan-300">{formatNum(ore)}</span> • Selected Slot:{" "}
+                <span className="uppercase text-amber-300">{craftSlot}</span>
+              </p>
+            </div>
+            <div className="space-y-2.5">
+              <button
+                type="button"
+                disabled={busy || ore < CRAFT_COSTS.legend}
+                onClick={() => void runAction({ action: "craft", slot: craftSlot, craftRarity: "legend" })}
+                className="pixel-btn pixel-btn-gold w-full py-3 text-sm"
+              >
+                CRAFT LEGEND {craftSlot.toUpperCase()} — {CRAFT_COSTS.legend} ORE
+              </button>
+              <button
+                type="button"
+                disabled={busy || ore < CRAFT_COSTS.mythic}
+                onClick={() => void runAction({ action: "craft", slot: craftSlot, craftRarity: "mythic" })}
+                className="pixel-btn pixel-btn-crimson w-full py-3 text-sm"
+              >
+                CRAFT MYTHIC {craftSlot.toUpperCase()} — {CRAFT_COSTS.mythic} ORE
+              </button>
+            </div>
           </div>
         </div>
       )}

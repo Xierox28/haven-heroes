@@ -1,5 +1,7 @@
 import { NextResponse } from "next/server";
 import {
+  CRAFT_COSTS,
+  createGearInstance,
   getGearGrade,
   getGearUpgradeCost,
   getReforgeCost,
@@ -7,16 +9,19 @@ import {
   RARITY_META,
   rollGearQuality,
   rollGearSubStats,
+  STARTER_GEAR,
 } from "@/lib/game-data";
 import {
   deletePlayerGear,
   getPlayerGear,
   getPlayerHeroes,
+  insertGearDropsWithLimit,
   recomputeAndSaveTeamPower,
   requireAuthPlayer,
   updatePlayer,
   updatePlayerGear,
 } from "@/lib/server-game";
+import type { GearGrade, GearSlot } from "@/types/game";
 
 export async function POST(req: Request) {
   const auth = await requireAuthPlayer();
@@ -24,10 +29,13 @@ export async function POST(req: Request) {
 
   try {
     const body = (await req.json()) as {
-      action?: "equip" | "unequip" | "upgrade" | "sell" | "salvage" | "reforge";
+      action?: "equip" | "unequip" | "upgrade" | "sell" | "salvage" | "reforge" | "auto_reforge" | "craft";
       gearInstanceId?: string;
       gearInstanceIds?: string[];
       heroInstanceId?: string;
+      targetGrade?: GearGrade;
+      slot?: GearSlot;
+      craftRarity?: "legend" | "mythic";
     };
 
     const player = auth.player;
@@ -118,6 +126,91 @@ export async function POST(req: Request) {
         player: updatedPlayer,
         gear: nextGear,
         reforgedGear: reforged,
+      });
+    }
+
+    if (body.action === "auto_reforge") {
+      const targetGear = gearList.find((g) => g.id === body.gearInstanceId);
+      if (!targetGear) {
+        return NextResponse.json({ error: "Gear not found" }, { status: 404 });
+      }
+      const oreCost = getReforgeCost(targetGear.rarity);
+      if (player.ore < oreCost) {
+        return NextResponse.json({ error: "Not enough Reforge Ore" }, { status: 400 });
+      }
+      const rank: Record<GearGrade, number> = { C: 0, B: 1, A: 2, S: 3, X: 4 };
+      const goalGrade: GearGrade =
+        body.targetGrade === "X" || body.targetGrade === "S" || body.targetGrade === "A"
+          ? body.targetGrade
+          : "S";
+      const goalRank = rank[goalGrade];
+
+      let remainingOre = player.ore;
+      let rolls = 0;
+      let bestQuality = targetGear.quality ?? 50;
+      let bestGrade = targetGear.grade ?? getGearGrade(bestQuality);
+      let bestStats = targetGear.stats;
+      let hitTarget = false;
+
+      while (remainingOre >= oreCost) {
+        remainingOre -= oreCost;
+        rolls += 1;
+        const q = rollGearQuality();
+        const g = getGearGrade(q);
+        bestQuality = q;
+        bestGrade = g;
+        bestStats = rollGearSubStats(targetGear.rarity, q);
+        if (rank[g] >= goalRank) {
+          hitTarget = true;
+          break;
+        }
+      }
+
+      const reforged = await updatePlayerGear(targetGear.id, player.id, {
+        quality: bestQuality,
+        grade: bestGrade,
+        stats: bestStats,
+      });
+      const teamPower = await recomputeAndSaveTeamPower(player.id);
+      const [nextGear, updatedPlayer] = await Promise.all([
+        getPlayerGear(player.id),
+        updatePlayer(player.id, { ore: remainingOre, teamPower }),
+      ]);
+      return NextResponse.json({
+        player: updatedPlayer,
+        gear: nextGear,
+        reforgedGear: reforged,
+        rolls,
+        hitTarget,
+      });
+    }
+
+    if (body.action === "craft") {
+      const slot: GearSlot =
+        body.slot === "weapon" || body.slot === "armor" || body.slot === "accessory" || body.slot === "relic"
+          ? body.slot
+          : "weapon";
+      const rarity: "legend" | "mythic" = body.craftRarity === "mythic" ? "mythic" : "legend";
+      const oreCost = CRAFT_COSTS[rarity];
+      if (player.ore < oreCost) {
+        return NextResponse.json({ error: `Need ${oreCost} Ore` }, { status: 400 });
+      }
+      const pool = STARTER_GEAR.filter((g) => g.slot === slot);
+      const picked = pool[Math.floor(Math.random() * pool.length)] ?? STARTER_GEAR[0];
+      const minQuality = rarity === "mythic" ? 45 : 25;
+      const craftedDef = createGearInstance(picked.id, rarity, minQuality);
+      const dropRes = await insertGearDropsWithLimit(player.id, [craftedDef]);
+      const [nextGear, updatedPlayer] = await Promise.all([
+        getPlayerGear(player.id),
+        updatePlayer(player.id, {
+          ore: player.ore - oreCost + dropRes.autoSalvagedOre,
+          seeds: player.seeds + dropRes.autoSalvagedSeeds,
+        }),
+      ]);
+      return NextResponse.json({
+        player: updatedPlayer,
+        gear: nextGear,
+        craftedGear: dropRes.inserted[0] ?? null,
       });
     }
 
