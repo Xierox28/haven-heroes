@@ -30,7 +30,7 @@ import { HeroesModal } from "./modals/HeroesModal";
 import { LeaderboardModal } from "./modals/LeaderboardModal";
 import { PlayModesModal } from "./modals/PlayModesModal";
 import { RedeemModal } from "./modals/RedeemModal";
-import { SettingsModal, type DisplayMode } from "./modals/SettingsModal";
+import { SettingsModal, type ComfortSettings, type DisplayMode } from "./modals/SettingsModal";
 import { SummonModal } from "./modals/SummonModal";
 import {
   getChapterForStage,
@@ -68,7 +68,13 @@ export function GameShell() {
   const [autoNextStory, setAutoNextStory] = useState(true);
   const [displayMode, setDisplayMode] = useState<DisplayMode>("auto");
   const [detectedMode, setDetectedMode] = useState<"pc" | "ipad" | "mobile">("pc");
-  const [hideFx, setHideFx] = useState(false);
+  const [comfort, setComfort] = useState<ComfortSettings>({
+    hideFx: false,
+    reduceShake: false,
+    hideRaidLootPopup: false,
+    hideDmgNumbers: false,
+    reduceFlash: false,
+  });
   const [qolLoaded, setQolLoaded] = useState(false);
   const [telemetry, setTelemetry] = useState<PartyTelemetry[]>([]);
   const [bossTelemetry, setBossTelemetry] = useState<BossTelemetry>({
@@ -111,8 +117,11 @@ export function GameShell() {
         if (dm === "auto" || dm === "pc" || dm === "ipad" || dm === "mobile") {
           setDisplayMode(dm);
         }
-        if (typeof (parsed as { hideFx?: boolean }).hideFx === "boolean") {
-          setHideFx(Boolean((parsed as { hideFx?: boolean }).hideFx));
+        const savedComfort = (parsed as { comfort?: Partial<ComfortSettings> }).comfort;
+        if (savedComfort && typeof savedComfort === "object") {
+          setComfort((prev) => ({ ...prev, ...savedComfort }));
+        } else if (typeof (parsed as { hideFx?: boolean }).hideFx === "boolean") {
+          setComfort((prev) => ({ ...prev, hideFx: Boolean((parsed as { hideFx?: boolean }).hideFx) }));
         }
       }
     } catch {}
@@ -136,10 +145,10 @@ export function GameShell() {
     try {
       localStorage.setItem(
         "haven_qol_v1",
-        JSON.stringify({ speed, autoUlt, autoRetryRaid, autoNextStory, displayMode, hideFx })
+        JSON.stringify({ speed, autoUlt, autoRetryRaid, autoNextStory, displayMode, comfort })
       );
     } catch {}
-  }, [qolLoaded, speed, autoUlt, autoRetryRaid, autoNextStory, displayMode, hideFx]);
+  }, [qolLoaded, speed, autoUlt, autoRetryRaid, autoNextStory, displayMode, comfort]);
 
   useEffect(() => {
     if (state && speed === 3 && !state.player.speed3xUnlocked) {
@@ -343,12 +352,27 @@ export function GameShell() {
 
         if (activeMode === "raid" && activeRaid) {
           flashBanner("RAID CLEARED!", "gold");
-          setRaidLoot({
-            bossName: activeRaid.boss.name,
-            difficultyLabel: activeRaid.boss.difficulties[activeRaid.difficulty].label,
-            rewards: data.rewards ?? {},
-            droppedGears: drops,
-          });
+          if (comfort.hideRaidLootPopup) {
+            const dropSummary =
+              drops.length > 0
+                ? ` • ${drops.length} Gear`
+                : (data.autoSalvagedCount ?? 0) > 0
+                ? ` • Auto-Salvaged ${data.autoSalvagedCount}`
+                : "";
+            showToast(
+              `Raid cleared! +${formatNum(data.rewards?.gems ?? 0)} Gems, +${data.rewards?.crystals ?? 0} Crystals${dropSummary}`
+            );
+            if (autoRetryRaid) {
+              setRunNonce((n) => n + 1);
+            }
+          } else {
+            setRaidLoot({
+              bossName: activeRaid.boss.name,
+              difficultyLabel: activeRaid.boss.difficulties[activeRaid.difficulty].label,
+              rewards: data.rewards ?? {},
+              droppedGears: drops,
+            });
+          }
         } else if (activeMode === "story" && activeStoryStage) {
           flashBanner(`STAGE ${activeStoryStage.code} CLEARED!`, "gold");
           const dropNote =
@@ -526,7 +550,10 @@ export function GameShell() {
         onUltCast={setUltCutIn}
         ultTriggerRef={ultTriggerRef}
         resetStatsRef={resetStatsRef}
-        hideFx={hideFx}
+        hideFx={comfort.hideFx}
+        reduceShake={comfort.reduceShake}
+        hideDmgNumbers={comfort.hideDmgNumbers}
+        reduceFlash={comfort.reduceFlash}
       />
 
       <UnitStatsPanel
@@ -887,14 +914,13 @@ export function GameShell() {
       {activeModal === "settings" && (
         <SettingsModal
           displayMode={displayMode}
-          hideFx={hideFx}
+          comfort={comfort}
           onChangeDisplayMode={(m) => {
             setDisplayMode(m);
             showToast(`Display mode: ${m.toUpperCase()}`);
           }}
-          onToggleHideFx={() => {
-            setHideFx((v) => !v);
-            showToast(!hideFx ? "Hide FX: ON (Smooth mode)" : "Hide FX: OFF");
+          onToggleComfort={(key) => {
+            setComfort((prev) => ({ ...prev, [key]: !prev[key] }));
           }}
           onClose={() => setActiveModal(null)}
         />

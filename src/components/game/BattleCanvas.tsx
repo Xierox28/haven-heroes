@@ -69,6 +69,9 @@ interface BattleCanvasProps {
   paused: boolean;
   autoUlt: boolean;
   hideFx?: boolean;
+  reduceShake?: boolean;
+  hideDmgNumbers?: boolean;
+  reduceFlash?: boolean;
   partyHeroes: PlayerHero[];
   gear: PlayerGear[];
   customHeroes: HeroDefinition[];
@@ -177,6 +180,9 @@ export function BattleCanvas({
   paused,
   autoUlt,
   hideFx = false,
+  reduceShake = false,
+  hideDmgNumbers = false,
+  reduceFlash = false,
   partyHeroes,
   gear,
   customHeroes,
@@ -195,6 +201,9 @@ export function BattleCanvas({
     paused,
     autoUlt,
     hideFx,
+    reduceShake,
+    hideDmgNumbers,
+    reduceFlash,
     partyHeroes,
     gear,
     customHeroes,
@@ -210,6 +219,9 @@ export function BattleCanvas({
     paused,
     autoUlt,
     hideFx,
+    reduceShake,
+    hideDmgNumbers,
+    reduceFlash,
     partyHeroes,
     gear,
     customHeroes,
@@ -881,7 +893,7 @@ export function BattleCanvas({
 
       ctx.save();
       ctx.imageSmoothingEnabled = false;
-      if (shake > 0.2) {
+      if (shake > 0.2 && !propsRef.current.reduceShake) {
         ctx.translate((Math.random() - 0.5) * shake, (Math.random() - 0.5) * shake);
       }
 
@@ -1004,20 +1016,22 @@ export function BattleCanvas({
         ctx.restore();
       }
 
-      for (const tx of texts) {
-        ctx.save();
-        ctx.globalAlpha = Math.max(0, Math.min(1, tx.life / tx.maxLife));
-        ctx.font = `900 ${tx.size}px ui-monospace, SFMono-Regular, monospace`;
-        ctx.textAlign = "center";
-        ctx.lineWidth = 3.5;
-        ctx.strokeStyle = "#09070f";
-        ctx.strokeText(tx.text, tx.x, tx.y);
-        ctx.fillStyle = tx.color;
-        ctx.fillText(tx.text, tx.x, tx.y);
-        ctx.restore();
+      if (!propsRef.current.hideDmgNumbers) {
+        for (const tx of texts) {
+          ctx.save();
+          ctx.globalAlpha = Math.max(0, Math.min(1, tx.life / tx.maxLife));
+          ctx.font = `900 ${tx.size}px ui-monospace, SFMono-Regular, monospace`;
+          ctx.textAlign = "center";
+          ctx.lineWidth = 3.5;
+          ctx.strokeStyle = "#09070f";
+          ctx.strokeText(tx.text, tx.x, tx.y);
+          ctx.fillStyle = tx.color;
+          ctx.fillText(tx.text, tx.x, tx.y);
+          ctx.restore();
+        }
       }
 
-      if (bossFlash > 0) {
+      if (bossFlash > 0 && !propsRef.current.reduceFlash) {
         ctx.save();
         ctx.fillStyle = `rgba(225, 29, 72, ${bossFlash * 0.28})`;
         ctx.fillRect(0, 0, w, h);
