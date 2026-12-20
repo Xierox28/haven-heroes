@@ -22,7 +22,7 @@ export function ModalFrame({
       onClick={onClose}
     >
       <div
-        className="relative flex max-h-[88vh] w-[92vw] max-w-[1440px] flex-col lg:w-[82vw] xl:w-[76vw]"
+        className="animate-modal-pop relative flex max-h-[88vh] w-[92vw] max-w-[1440px] flex-col lg:w-[82vw] xl:w-[76vw]"
         onClick={(e) => e.stopPropagation()}
       >
         <div className="pointer-events-none absolute -top-7 left-1/2 z-20 flex -translate-x-1/2 flex-col items-center">

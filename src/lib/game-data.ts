@@ -177,13 +177,23 @@ const heroSprite = (id: string) => `/sprites/${id}.png`;
 
 export const HERO_CLASS_META: Record<
   HeroClass,
-  { label: string; color: string; bg: string; preferredRow: FormationRow; short: string }
+  {
+    label: string;
+    color: string;
+    bg: string;
+    preferredRow: FormationRow;
+    short: string;
+    atkMult: number;
+    hpMult: number;
+    bonusCritRate: number;
+    bonusHaste: number;
+  }
 > = {
-  tank: { label: "Tank", color: "#60a5fa", bg: "#172554", preferredRow: "front", short: "TNK" },
-  fighter: { label: "Fighter", color: "#fb923c", bg: "#431407", preferredRow: "front", short: "FGT" },
-  ranger: { label: "Ranger", color: "#4ade80", bg: "#052e16", preferredRow: "back", short: "RNG" },
-  support: { label: "Support", color: "#facc15", bg: "#422006", preferredRow: "back", short: "SUP" },
-  healer: { label: "Healer", color: "#f472b6", bg: "#500724", preferredRow: "back", short: "HEL" },
+  tank: { label: "Tank", color: "#60a5fa", bg: "#172554", preferredRow: "front", short: "TNK", atkMult: 0.68, hpMult: 1.6, bonusCritRate: 0, bonusHaste: 0 },
+  fighter: { label: "Fighter", color: "#fb923c", bg: "#431407", preferredRow: "front", short: "FGT", atkMult: 1.15, hpMult: 1.05, bonusCritRate: 0, bonusHaste: 0 },
+  ranger: { label: "Ranger", color: "#4ade80", bg: "#052e16", preferredRow: "back", short: "RNG", atkMult: 1.28, hpMult: 0.75, bonusCritRate: 0.08, bonusHaste: 0 },
+  support: { label: "Support", color: "#facc15", bg: "#422006", preferredRow: "back", short: "SUP", atkMult: 0.85, hpMult: 0.95, bonusCritRate: 0, bonusHaste: 0.12 },
+  healer: { label: "Healer", color: "#f472b6", bg: "#500724", preferredRow: "back", short: "HEL", atkMult: 0.65, hpMult: 1.15, bonusCritRate: 0, bonusHaste: 0 },
 };
 
 export const ELEMENT_META: Record<
@@ -847,13 +857,14 @@ export function computeHeroStats(
   const levelMult = 1 + (Math.max(1, instance.level) - 1) * 0.14;
   const starMult = 1 + Math.max(0, instance.stars - 1) * 0.25;
 
+  const cls = HERO_CLASS_META[hero.heroClass] ?? HERO_CLASS_META.fighter;
   let flatAtk = 0;
   let flatHp = 0;
   let atkPct = 0;
-  let critRate = hero.critRate;
+  let critRate = hero.critRate + cls.bonusCritRate;
   let critDmg = hero.critDmg;
   let atkSpd = hero.baseAtkSpd;
-  let skillHaste = 0;
+  let skillHaste = cls.bonusHaste;
 
   for (const g of equippedGear) {
     const def = GEAR_BY_ID[g.gearId];
@@ -870,8 +881,8 @@ export function computeHeroStats(
     skillHaste += (g.stats.skillHaste ?? 0) * subMult;
   }
 
-  const atk = Math.round((hero.baseAtk * levelMult * starMult + flatAtk) * (1 + atkPct));
-  const hp = Math.round(hero.baseHp * levelMult * starMult + flatHp);
+  const atk = Math.round((hero.baseAtk * cls.atkMult * levelMult * starMult + flatAtk) * (1 + atkPct));
+  const hp = Math.round(hero.baseHp * cls.hpMult * levelMult * starMult + flatHp);
   const clampedCritRate = Math.min(0.95, Math.max(0.05, critRate));
   const clampedSkillHaste = Math.min(0.6, Math.max(0, skillHaste));
   const effectiveCritMult = 1 + clampedCritRate * (critDmg - 1);

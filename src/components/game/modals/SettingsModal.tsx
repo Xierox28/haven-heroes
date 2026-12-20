@@ -7,7 +7,9 @@ export type DisplayMode = "auto" | "pc" | "ipad" | "mobile";
 
 interface SettingsModalProps {
   displayMode: DisplayMode;
+  hideFx: boolean;
   onChangeDisplayMode: (mode: DisplayMode) => void;
+  onToggleHideFx: () => void;
   onClose: () => void;
 }
 
@@ -45,13 +47,15 @@ const MODES: Array<{
 
 export function SettingsModal({
   displayMode,
+  hideFx,
   onChangeDisplayMode,
+  onToggleHideFx,
   onClose,
 }: SettingsModalProps) {
   return (
     <ModalFrame
       title="DISPLAY SETTINGS"
-      subtitle="เลือกโหมดการแสดงผลให้เหมาะกับเครื่องที่เล่น (บันทึกอัตโนมัติในเครื่อง)"
+      subtitle="เลือกโหมดการแสดงผลและเอฟเฟกต์ให้เหมาะกับเครื่องที่เล่น (บันทึกอัตโนมัติ)"
       onClose={onClose}
     >
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
@@ -87,6 +91,24 @@ export function SettingsModal({
             </button>
           );
         })}
+      </div>
+
+      <div className="pixel-panel mt-4 flex items-center justify-between gap-3 p-4">
+        <div>
+          <div className="text-sm font-black text-white">HIDE FX (ลดแสง/อนุภาค)</div>
+          <p className="mt-0.5 text-xs font-semibold text-purple-200/85">
+            ปิดเอฟเฟกต์แสงออร่าและประกายโจมตี ช่วยให้เล่นลื่นขึ้นและประหยัดแบตบน iPad / มือถือ
+          </p>
+        </div>
+        <button
+          type="button"
+          onClick={onToggleHideFx}
+          className={`pixel-btn min-w-[110px] py-2 text-xs ${
+            hideFx ? "pixel-btn-green" : "pixel-btn-blue"
+          }`}
+        >
+          {hideFx ? "ON (ลื่นสุด)" : "OFF (สวยสุด)"}
+        </button>
       </div>
     </ModalFrame>
   );

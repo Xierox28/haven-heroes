@@ -27,6 +27,9 @@ export interface PartyTelemetry {
   hp: number;
   maxHp: number;
   ultPct: number;
+  damageDealt: number;
+  damageTaken: number;
+  healingDone: number;
 }
 
 export interface BossTelemetry {
@@ -65,6 +68,7 @@ interface BattleCanvasProps {
   speed: BattleSpeed;
   paused: boolean;
   autoUlt: boolean;
+  hideFx?: boolean;
   partyHeroes: PlayerHero[];
   gear: PlayerGear[];
   customHeroes: HeroDefinition[];
@@ -74,6 +78,7 @@ interface BattleCanvasProps {
   onBossTelemetry: (boss: BossTelemetry) => void;
   onUltCast: (evt: UltCutInEvent) => void;
   ultTriggerRef: React.MutableRefObject<((slot: number) => void) | null>;
+  resetStatsRef?: React.MutableRefObject<(() => void) | null>;
 }
 
 interface FighterUnit {
@@ -98,6 +103,9 @@ interface FighterUnit {
   hitFlash: number;
   animState: "idle" | "attack" | "ult";
   animTimer: number;
+  damageDealt: number;
+  damageTaken: number;
+  healingDone: number;
 }
 
 interface EnemyUnit {
@@ -108,6 +116,7 @@ interface EnemyUnit {
   y: number;
   targetX: number;
   hp: number;
+  ghostHp: number;
   maxHp: number;
   atk: number;
   isBoss: boolean;
@@ -167,6 +176,7 @@ export function BattleCanvas({
   speed,
   paused,
   autoUlt,
+  hideFx = false,
   partyHeroes,
   gear,
   customHeroes,
@@ -176,6 +186,7 @@ export function BattleCanvas({
   onBossTelemetry,
   onUltCast,
   ultTriggerRef,
+  resetStatsRef,
 }: BattleCanvasProps) {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const propsRef = useRef({
@@ -183,6 +194,7 @@ export function BattleCanvas({
     speed,
     paused,
     autoUlt,
+    hideFx,
     partyHeroes,
     gear,
     customHeroes,
@@ -197,6 +209,7 @@ export function BattleCanvas({
     speed,
     paused,
     autoUlt,
+    hideFx,
     partyHeroes,
     gear,
     customHeroes,
@@ -311,9 +324,26 @@ export function BattleCanvas({
             hitFlash: 0,
             animState: "idle" as FighterUnit["animState"],
             animTimer: 0,
+            damageDealt: prev ? prev.damageDealt : 0,
+            damageTaken: prev ? prev.damageTaken : 0,
+            healingDone: prev ? prev.healingDone : 0,
           };
         })
         .filter((x): x is FighterUnit => x !== null);
+      if (resetStatsRef) {
+        resetStatsRef.current = () => {
+          for (const f of fighters) {
+            f.damageDealt = 0;
+            f.damageTaken = 0;
+            f.healingDone = 0;
+          }
+        };
+      }
+      for (const f of fighters) {
+        loadImg(`/sprites/anim/${f.heroId}-idle.png`);
+        loadImg(`/sprites/anim/${f.heroId}-attack.png`);
+        loadImg(`/sprites/anim/${f.heroId}-ult.png`);
+      }
     };
 
     const spawnWave = (cfg: BattleModeConfig, w: number, h: number) => {
@@ -340,6 +370,7 @@ export function BattleCanvas({
             y: h * 0.61,
             targetX: w * 0.71,
             hp: bossHp,
+            ghostHp: bossHp,
             maxHp: bossHp,
             atk: data.enemy.atk,
             isBoss: true,
@@ -366,6 +397,7 @@ export function BattleCanvas({
           y: h * enemyCoords[i].ty,
           targetX: w * enemyCoords[i].tx,
           hp: perHp,
+          ghostHp: perHp,
           maxHp: perHp,
           atk: Math.max(1, Math.round(data.enemy.atk / 2)),
           isBoss: false,
@@ -433,6 +465,7 @@ export function BattleCanvas({
         for (const ally of fighters) {
           const heal = Math.round(ally.maxHp * 0.32);
           ally.hp = Math.min(ally.maxHp, ally.hp + heal);
+          f.healingDone += heal;
           texts.push({
             x: ally.x,
             y: ally.y - 54,
@@ -471,7 +504,10 @@ export function BattleCanvas({
         );
         t.hp = Math.max(0, t.hp - dmg);
         t.hitFlash = 0.22;
-        spawnSparks(t.x, t.y - 10, f.def.auraColor || "#fde047", 12);
+        f.damageDealt += dmg;
+        if (!propsRef.current.hideFx) {
+          spawnSparks(t.x, t.y - 10, f.def.auraColor || "#fde047", 12);
+        }
         const suffix = elemMult > 1 ? " SUPER!" : elemMult < 1 ? " RES" : "";
         texts.push({
           x: t.x + (Math.random() - 0.5) * 32,
@@ -684,6 +720,7 @@ export function BattleCanvas({
               const dmg = Math.max(1, Math.round(e.atk * 0.45 * elemMult));
               target.hp = Math.max(Math.round(target.maxHp * 0.15), target.hp - dmg);
               target.hitFlash = 0.16;
+              target.damageTaken += dmg;
               e.animTimer = 0.34;
             }
           }
@@ -720,13 +757,16 @@ export function BattleCanvas({
                   const dmg = Math.max(1, Math.round(f.atk * elemMult * (isCrit ? f.critDmg : 1)));
                   target.hp = Math.max(0, target.hp - dmg);
                   target.hitFlash = 0.14;
+                  f.damageDealt += dmg;
                   f.ultGauge = Math.min(100, f.ultGauge + 7);
-                  spawnSparks(
-                    target.x,
-                    target.y - 12,
-                    isCrit ? "#fde047" : ELEMENT_META[f.def.element].color,
-                    isCrit ? 8 : 4
-                  );
+                  if (!propsRef.current.hideFx) {
+                    spawnSparks(
+                      target.x,
+                      target.y - 12,
+                      isCrit ? "#fde047" : ELEMENT_META[f.def.element].color,
+                      isCrit ? 8 : 4
+                    );
+                  }
                   if (isCrit) shake = Math.max(shake, 3.5);
                   const label = `${isCrit ? `${formatNum(dmg)}!` : formatNum(dmg)}${
                     elemMult > 1 ? " ▲" : elemMult < 1 ? " ▼" : ""
@@ -812,6 +852,9 @@ export function BattleCanvas({
             hp: Math.round(f.hp),
             maxHp: f.maxHp,
             ultPct: Math.min(100, Math.round(f.ultGauge)),
+            damageDealt: Math.round(f.damageDealt),
+            damageTaken: Math.round(f.damageTaken),
+            healingDone: Math.round(f.healingDone),
           }))
         );
         const boss = enemies.find((e) => e.isBoss);
@@ -868,7 +911,9 @@ export function BattleCanvas({
       const heroSize = Math.round(Math.max(135, Math.min(220, h * 0.21)));
 
       for (const f of fighters) {
-        drawRarityAura(f.x, f.y, f.def.rarity, f.def.auraColor, time);
+        if (!propsRef.current.hideFx) {
+          drawRarityAura(f.x, f.y, f.def.rarity, f.def.auraColor, time);
+        }
 
         const size = heroSize;
         ctx.fillStyle = "rgba(0,0,0,0.42)";
@@ -925,9 +970,13 @@ export function BattleCanvas({
         }
 
         const barW = e.isBoss ? Math.round(size * 0.72) : Math.round(size * 0.56);
+        e.ghostHp = Math.max(e.hp, e.ghostHp + (e.hp - e.ghostHp) * Math.min(1, rawDt * 4.5));
         const ratio = Math.max(0, Math.min(1, e.hp / Math.max(1, e.maxHp)));
+        const ghostRatio = Math.max(ratio, Math.min(1, e.ghostHp / Math.max(1, e.maxHp)));
         ctx.fillStyle = "rgba(10, 10, 20, 0.9)";
         ctx.fillRect(e.x - barW / 2 - 1, e.y - size / 2 - 18, barW + 2, 11);
+        ctx.fillStyle = "#fde68a";
+        ctx.fillRect(e.x - barW / 2, e.y - size / 2 - 17, barW * ghostRatio, 9);
         ctx.fillStyle = e.isBoss ? "#f43f5e" : "#ef4444";
         ctx.fillRect(e.x - barW / 2, e.y - size / 2 - 17, barW * ratio, 9);
 

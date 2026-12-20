@@ -21,6 +21,7 @@ import { LeftSidebar } from "./LeftSidebar";
 import { PartyBar } from "./PartyBar";
 import { RightSidebar } from "./RightSidebar";
 import { TopHud, type GameModalType } from "./TopHud";
+import { UnitStatsPanel } from "./UnitStatsPanel";
 import { formatNum, rarityCardBorder } from "./format";
 import { AuthModal } from "./modals/AuthModal";
 import { EventShopModal } from "./modals/EventShopModal";
@@ -67,6 +68,7 @@ export function GameShell() {
   const [autoNextStory, setAutoNextStory] = useState(true);
   const [displayMode, setDisplayMode] = useState<DisplayMode>("auto");
   const [detectedMode, setDetectedMode] = useState<"pc" | "ipad" | "mobile">("pc");
+  const [hideFx, setHideFx] = useState(false);
   const [qolLoaded, setQolLoaded] = useState(false);
   const [telemetry, setTelemetry] = useState<PartyTelemetry[]>([]);
   const [bossTelemetry, setBossTelemetry] = useState<BossTelemetry>({
@@ -85,6 +87,7 @@ export function GameShell() {
   const [toast, setToast] = useState<string | null>(null);
 
   const ultTriggerRef = useRef<((slot: number) => void) | null>(null);
+  const resetStatsRef = useRef<(() => void) | null>(null);
   const waveClaimingRef = useRef(false);
   const idleShownRef = useRef(false);
 
@@ -108,6 +111,9 @@ export function GameShell() {
         if (dm === "auto" || dm === "pc" || dm === "ipad" || dm === "mobile") {
           setDisplayMode(dm);
         }
+        if (typeof (parsed as { hideFx?: boolean }).hideFx === "boolean") {
+          setHideFx(Boolean((parsed as { hideFx?: boolean }).hideFx));
+        }
       }
     } catch {}
     setQolLoaded(true);
@@ -130,10 +136,10 @@ export function GameShell() {
     try {
       localStorage.setItem(
         "haven_qol_v1",
-        JSON.stringify({ speed, autoUlt, autoRetryRaid, autoNextStory, displayMode })
+        JSON.stringify({ speed, autoUlt, autoRetryRaid, autoNextStory, displayMode, hideFx })
       );
     } catch {}
-  }, [qolLoaded, speed, autoUlt, autoRetryRaid, autoNextStory, displayMode]);
+  }, [qolLoaded, speed, autoUlt, autoRetryRaid, autoNextStory, displayMode, hideFx]);
 
   useEffect(() => {
     if (state && speed === 3 && !state.player.speed3xUnlocked) {
@@ -519,6 +525,15 @@ export function GameShell() {
         onBossTelemetry={setBossTelemetry}
         onUltCast={setUltCutIn}
         ultTriggerRef={ultTriggerRef}
+        resetStatsRef={resetStatsRef}
+        hideFx={hideFx}
+      />
+
+      <UnitStatsPanel
+        partyHeroes={partyHeroes}
+        customHeroes={state.customHeroes}
+        telemetry={telemetry}
+        onReset={() => resetStatsRef.current?.()}
       />
 
       <TopHud
@@ -872,9 +887,14 @@ export function GameShell() {
       {activeModal === "settings" && (
         <SettingsModal
           displayMode={displayMode}
+          hideFx={hideFx}
           onChangeDisplayMode={(m) => {
             setDisplayMode(m);
             showToast(`Display mode: ${m.toUpperCase()}`);
+          }}
+          onToggleHideFx={() => {
+            setHideFx((v) => !v);
+            showToast(!hideFx ? "Hide FX: ON (Smooth mode)" : "Hide FX: OFF");
           }}
           onClose={() => setActiveModal(null)}
         />
