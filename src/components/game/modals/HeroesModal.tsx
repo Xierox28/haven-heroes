@@ -54,6 +54,7 @@ export function HeroesModal({
   const [classFilter, setClassFilter] = useState<HeroClass | "all">("all");
   const [elemFilter, setElemFilter] = useState<HeroElement | "all">("all");
   const [busy, setBusy] = useState(false);
+  const [targetHeroLv, setTargetHeroLv] = useState("");
   const [notice, setNotice] = useState<string | null>(null);
   const [portraitSrc, setPortraitSrc] = useState<string>("");
 
@@ -616,6 +617,47 @@ export function HeroesModal({
                   <div className="text-center text-[10px] font-bold text-amber-200/85">
                     Next Lv Cost: {formatNum(getHeroUpgradeCost(selected.inst.level))} Seeds
                   </div>
+                  {(() => {
+                    const parsed = Math.floor(Number(targetHeroLv));
+                    const valid = Number.isFinite(parsed) && parsed > selected.inst.level;
+                    const clamped = valid ? Math.min(selected.inst.level + 200, parsed) : 0;
+                    let cost = 0;
+                    if (valid) {
+                      for (let lv = selected.inst.level; lv < clamped; lv++) {
+                        cost += getHeroUpgradeCost(lv);
+                      }
+                    }
+                    const canAfford = valid && player.seeds >= cost;
+                    return (
+                      <div className="flex items-center gap-1.5 rounded border border-amber-500/40 bg-black/45 p-1.5">
+                        <input
+                          type="number"
+                          min={selected.inst.level + 1}
+                          value={targetHeroLv}
+                          onChange={(e) => setTargetHeroLv(e.target.value)}
+                          placeholder={`Lv ${selected.inst.level + 10}`}
+                          className="w-20 rounded border border-purple-500/50 bg-[#0d0a1a] px-2 py-1 text-xs font-black text-white outline-none focus:border-amber-400"
+                        />
+                        <div className={`min-w-0 flex-1 truncate text-[10px] font-black ${canAfford ? "text-emerald-300" : valid ? "text-rose-400" : "text-slate-400"}`}>
+                          {valid ? `${formatNum(cost)} Seeds` : "Enter target Lv"}
+                        </div>
+                        <button
+                          type="button"
+                          disabled={busy || !canAfford}
+                          onClick={() => {
+                            void runAction(
+                              { action: "levelup", heroInstanceId: selected.inst.id, targetLevel: clamped },
+                              `Upgraded to Lv.${clamped}!`
+                            );
+                            setTargetHeroLv("");
+                          }}
+                          className="pixel-btn pixel-btn-green px-2.5 py-1 text-[10px]"
+                        >
+                          GO → {valid ? clamped : "LV"}
+                        </button>
+                      </div>
+                    );
+                  })()}
                   <div className="grid grid-cols-2 gap-1.5">
                     <button
                       type="button"

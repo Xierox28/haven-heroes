@@ -36,6 +36,8 @@ export async function POST(req: Request) {
       targetGrade?: GearGrade;
       slot?: GearSlot;
       craftRarity?: "legend" | "mythic";
+      targetLevel?: number;
+      levels?: number;
     };
 
     const player = auth.player;
@@ -87,15 +89,25 @@ export async function POST(req: Request) {
       if (!targetGear) {
         return NextResponse.json({ error: "Gear not found" }, { status: 404 });
       }
-      const cost = getGearUpgradeCost(targetGear.level, targetGear.rarity);
-      if (player.seeds < cost) {
+      const rawSteps =
+        typeof body.targetLevel === "number" && body.targetLevel > targetGear.level
+          ? Math.floor(body.targetLevel) - targetGear.level
+          : Math.floor(Number(body.levels ?? 1));
+      const steps = Math.max(1, Math.min(200, rawSteps));
+      let totalCost = 0;
+      let nextLevel = targetGear.level;
+      for (let i = 0; i < steps; i++) {
+        totalCost += getGearUpgradeCost(nextLevel, targetGear.rarity);
+        nextLevel += 1;
+      }
+      if (player.seeds < totalCost) {
         return NextResponse.json({ error: "Not enough Seeds" }, { status: 400 });
       }
-      await updatePlayerGear(targetGear.id, player.id, { level: targetGear.level + 1 });
+      await updatePlayerGear(targetGear.id, player.id, { level: nextLevel });
       const teamPower = await recomputeAndSaveTeamPower(player.id);
       const [nextGear, updatedPlayer] = await Promise.all([
         getPlayerGear(player.id),
-        updatePlayer(player.id, { seeds: player.seeds - cost, teamPower }),
+        updatePlayer(player.id, { seeds: player.seeds - totalCost, teamPower }),
       ]);
       return NextResponse.json({ player: updatedPlayer, gear: nextGear });
     }

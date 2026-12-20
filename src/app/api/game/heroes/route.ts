@@ -27,6 +27,7 @@ export async function POST(req: Request) {
       partySlot?: number;
       materialIds?: string[];
       levels?: number;
+      targetLevel?: number;
     };
 
     const player = auth.player;
@@ -96,7 +97,11 @@ export async function POST(req: Request) {
       if (!target) {
         return NextResponse.json({ error: "Hero not found" }, { status: 404 });
       }
-      const steps = Math.max(1, Math.min(10, Math.floor(Number(body.levels ?? 1))));
+      const rawSteps =
+        typeof body.targetLevel === "number" && body.targetLevel > target.level
+          ? Math.floor(body.targetLevel) - target.level
+          : Math.floor(Number(body.levels ?? 1));
+      const steps = Math.max(1, Math.min(200, rawSteps));
       let totalCost = 0;
       let nextLevel = target.level;
       for (let i = 0; i < steps; i++) {

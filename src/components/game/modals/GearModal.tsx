@@ -98,6 +98,7 @@ export function GearModal({
   const [autoSalvage, setAutoSalvage] = useState<Record<string, boolean>>({});
   const [lockedMap, setLockedMap] = useState<Record<string, boolean>>({});
   const [busy, setBusy] = useState(false);
+  const [targetGearLv, setTargetGearLv] = useState("");
   const [notice, setNotice] = useState<string | null>(null);
 
   const storageKey = `haven_auto_salvage_${player.id}`;
@@ -683,15 +684,9 @@ export function GearModal({
                     <button
                       type="button"
                       disabled={busy || player.seeds < getGearUpgradeCost(selectedGear.level, selectedGear.rarity)}
-                      onClick={() => {
-                        void (async () => {
-                          for (let i = 0; i < 5; i++) {
-                            await runAction({ action: "upgrade", gearInstanceId: selectedGear.id }, `Upgraded +${i + 1}!`);
-                          }
-                        })();
-                      }}
+                      onClick={() => void runAction({ action: "upgrade", gearInstanceId: selectedGear.id, levels: 5 }, "Upgraded +5!")}
                       className="pixel-btn pixel-btn-green px-2 py-1.5 text-xs"
-                      title="Upgrade up to +5"
+                      title="Upgrade +5"
                     >
                       +5
                     </button>
@@ -705,6 +700,48 @@ export function GearModal({
                       <img src="/sprites/ui/icon-sell.png" alt="" className="h-4 w-4 object-contain pixelated" />
                     </button>
                   </div>
+
+                  {(() => {
+                    const parsed = Math.floor(Number(targetGearLv));
+                    const valid = Number.isFinite(parsed) && parsed > selectedGear.level;
+                    const clamped = valid ? Math.min(selectedGear.level + 200, parsed) : 0;
+                    let cost = 0;
+                    if (valid) {
+                      for (let lv = selectedGear.level; lv < clamped; lv++) {
+                        cost += getGearUpgradeCost(lv, selectedGear.rarity);
+                      }
+                    }
+                    const canAfford = valid && player.seeds >= cost;
+                    return (
+                      <div className="mt-2 flex items-center gap-1.5 rounded border border-amber-500/40 bg-black/45 p-1.5">
+                        <input
+                          type="number"
+                          min={selectedGear.level + 1}
+                          value={targetGearLv}
+                          onChange={(e) => setTargetGearLv(e.target.value)}
+                          placeholder={`Lv ${selectedGear.level + 10}`}
+                          className="w-20 rounded border border-purple-500/50 bg-[#0d0a1a] px-2 py-1 text-xs font-black text-white outline-none focus:border-amber-400"
+                        />
+                        <div className={`min-w-0 flex-1 truncate text-[10px] font-black ${canAfford ? "text-emerald-300" : valid ? "text-rose-400" : "text-slate-400"}`}>
+                          {valid ? `${formatNum(cost)} Seeds` : "Enter target Lv"}
+                        </div>
+                        <button
+                          type="button"
+                          disabled={busy || !canAfford}
+                          onClick={() => {
+                            void runAction(
+                              { action: "upgrade", gearInstanceId: selectedGear.id, targetLevel: clamped },
+                              `Upgraded to Lv.${clamped}!`
+                            );
+                            setTargetGearLv("");
+                          }}
+                          className="pixel-btn pixel-btn-green px-2.5 py-1 text-[10px]"
+                        >
+                          GO → {valid ? clamped : "LV"}
+                        </button>
+                      </div>
+                    );
+                  })()}
                 </div>
               ) : null}
             </div>
