@@ -409,7 +409,17 @@ export function GameShell() {
         waveClaimingRef.current = false;
       }
     },
-    [activeMode, activeRaid, activeStoryStage, flashBanner, showToast]
+    [
+      activeMode,
+      activeRaid,
+      activeStoryStage,
+      autoNextStory,
+      autoRetryRaid,
+      comfort.hideRaidLootPopup,
+      flashBanner,
+      showToast,
+      state?.player?.id,
+    ]
   );
 
   const handleRestartInfinite = useCallback(async () => {
