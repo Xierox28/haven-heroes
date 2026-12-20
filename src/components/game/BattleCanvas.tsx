@@ -542,7 +542,7 @@ export function BattleCanvas({
     };
 
     const resize = () => {
-      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+      const dpr = 1;
       const rect = canvas.getBoundingClientRect();
       canvas.width = Math.max(320, Math.floor(rect.width * dpr));
       canvas.height = Math.max(240, Math.floor(rect.height * dpr));
@@ -657,6 +657,10 @@ export function BattleCanvas({
     };
 
     const tick = (now: number) => {
+      if (document.hidden || now - lastTs < 15.5) {
+        rafId = requestAnimationFrame(tick);
+        return;
+      }
       const rawDt = Math.min(0.05, (now - lastTs) / 1000);
       lastTs = now;
 
@@ -942,7 +946,7 @@ export function BattleCanvas({
         const drawSize = size * drawScale;
         if (sprite) {
           ctx.save();
-          if (f.hitFlash > 0) ctx.filter = "brightness(1.8)";
+          if (f.hitFlash > 0) ctx.globalAlpha = 0.65;
           ctx.drawImage(sprite, f.x - drawSize / 2, f.y - drawSize / 2 - 6, drawSize, drawSize);
           ctx.restore();
         } else {
@@ -973,7 +977,7 @@ export function BattleCanvas({
         const lungeX = e.animTimer > 0 ? -18 : 0;
         if (sprite) {
           ctx.save();
-          if (e.hitFlash > 0) ctx.filter = "brightness(2.1)";
+          if (e.hitFlash > 0) ctx.globalAlpha = 0.55;
           ctx.drawImage(sprite, e.x + lungeX - size / 2, e.y - size / 2 + bob, size, size);
           ctx.restore();
         } else {

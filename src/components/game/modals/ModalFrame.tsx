@@ -18,7 +18,7 @@ export function ModalFrame({
 }: ModalFrameProps) {
   return (
     <div
-      className="fixed inset-0 z-40 flex items-center justify-center bg-black/80 px-3 pb-3 pt-9 backdrop-blur-xs"
+      className="fixed inset-0 z-40 flex items-center justify-center bg-black/82 px-3 pb-3 pt-9"
       onClick={onClose}
     >
       <div
